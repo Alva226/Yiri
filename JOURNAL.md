@@ -5,7 +5,7 @@
 
 ## État au 21 décembre 2026
 
-**Version :** 0.1 — pilote Somgandé, pas encore en ligne.
+**Version :** 0.1 — pilote Somgandé. Base installée sur Supabase, code sur GitHub, site pas encore publié.
 
 ### Ce qui est fait
 - Base de données complète (`supabase/migrations/0001_schema_v1.sql`) : zones, profils, invitations,
@@ -32,8 +32,8 @@
 | Pas de GPS, pas d'alertes sécurité en V1 | Moins de données sensibles ; risques de fausses alertes. |
 
 ### Prochaines étapes
-1. **Alva** : créer les comptes GitHub (dépôt privé `yiri`) et Supabase (projet `yiri`, région Europe).
-2. **Claude** : pousser le code sur GitHub, appliquer le schéma, configurer Supabase, brancher Cloudflare Pages.
+1. ~~Comptes GitHub et Supabase, schéma appliqué, « Confirm email » désactivé, code poussé~~ (fait le 21/12).
+2. **Alva** : créer un compte Cloudflare et brancher Cloudflare Pages sur le dépôt `Alva226/Yiri`.
 3. **Premier test réel** : vérifier que Supabase accepte l'identifiant technique (voir « Points ouverts »).
 4. Alva crée son compte admin avec le code affiché par `seed.sql`, puis génère les premiers codes.
 5. Pilote fermé : 10 à 20 voisins, deux semaines, puis bilan.
@@ -53,3 +53,5 @@
 ## Historique
 - **21/12/2026** — Démarrage. Schéma, sécurité, application V1, tests. Code dans l'espace de travail de Claude,
   en attente des comptes d'Alva pour la mise en ligne.
+- **21/12/2026 (suite)** — Base installée par Alva dans Supabase (vérifié : zones présentes, profils
+  inaccessibles sans connexion). Code poussé sur github.com/Alva226/Yiri. Reste : Cloudflare Pages.

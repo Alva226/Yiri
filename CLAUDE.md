@@ -12,4 +12,5 @@
   secrète Supabase (`service_role` / `sb_secret_…`) ni le mot de passe de la base. La clé
   `sb_publishable_…` est publique par conception et vit dans `.env.production`.
 - Production : Supabase projet `nzgjtdrkzznaoekkjlsx` ; code sur github.com/Alva226/Yiri (branche `main`,
-  déployée automatiquement par Cloudflare Pages une fois branché).
+  déployée automatiquement par Cloudflare — Worker `yiri`, configuration `wrangler.jsonc`) ;
+  site : https://yiri.ouedraogoisaacalvarez.workers.dev/

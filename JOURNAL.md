@@ -73,8 +73,7 @@
 - `0001_schema_v1.sql` + `seed.sql` — 21/12/2026
 - `0002_parrainage.sql` — appliquée (vérifiée le 21/12)
 - `0003_ludo.sql` — appliquée (vérifiée le 21/12)
-- `0004_ludo_messages.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Sans elle, la discussion reste vide
-  et l'envoi échoue ; le reste du jeu fonctionne.
+- `0004_ludo_messages.sql` — appliquée (vérifiée le 21/12)
 - `0005_tournois.sql` — **à appliquer par Alva, après 0004** (fichier envoyé le 21/12). Sans elle, la cloche reste à 0
   et la création de tournoi échoue.
 

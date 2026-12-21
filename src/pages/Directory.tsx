@@ -75,7 +75,9 @@ export function Directory() {
                   Compléter ma fiche service
                 </button>
               ) : (
-                <p className="muted small">Invite ceux que tu connais : leur fiche apparaîtra ici.</p>
+                <a className="btn btn-light" href="#/inviter">
+                  Inviter un artisan que je connais
+                </a>
               )}
             </>
           ) : (

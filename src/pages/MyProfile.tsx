@@ -112,6 +112,17 @@ export function MyProfile() {
         </p>
       </section>
 
+      <a className="card invite-cta" href="#/inviter">
+        <span className="invite-cta-icon" aria-hidden>
+          🤝
+        </span>
+        <span>
+          <strong>Inviter des voisins</strong>
+          <span className="muted small"> — tes codes à envoyer par WhatsApp</span>
+        </span>
+        <span aria-hidden>›</span>
+      </a>
+
       {!standalone && (canInstall || isIos) && (
         <section className="card install-card">
           <strong>Installer YIRI sur ton téléphone</strong>

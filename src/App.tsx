@@ -10,6 +10,7 @@ import { MemberPage } from './pages/MemberPage';
 import { MyProfile } from './pages/MyProfile';
 import { Moderation } from './pages/Moderation';
 import { Legal } from './pages/Legal';
+import { Invite } from './pages/Invite';
 import { Spinner, ToastHost, useOnline } from './components/ui';
 
 export default function App() {
@@ -86,6 +87,9 @@ function Routes() {
       break;
     case 'moi':
       content = <MyProfile />;
+      break;
+    case 'inviter':
+      content = <Invite />;
       break;
     case 'moderation':
       content = isModerator(profile) ? <Moderation /> : <Feed />;

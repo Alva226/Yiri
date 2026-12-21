@@ -3,7 +3,9 @@ import { compressImage } from './images';
 import type {
   Comment,
   Invitation,
+  MemberAdmin,
   MemberRole,
+  MyInvitation,
   ModerationItem,
   PostCard,
   PostCategory,
@@ -14,6 +16,10 @@ import type {
 
 const PAGE_SIZE = 15;
 const AUTHOR_FIELDS = 'id, display_name, kind, avatar_path, service_category, role';
+// Colonnes lisibles par les membres (les autres sont réservées à l'admin).
+const PROFILE_FIELDS =
+  'id, display_name, kind, home_zone_id, role, is_banned, bio, avatar_path, service_category, ' +
+  'service_description, service_prices, service_area, contact_phone, created_at';
 
 function check<T>(res: { data: T; error: unknown }): T {
   if (res.error) throw res.error;
@@ -29,7 +35,7 @@ async function currentUserId(): Promise<string> {
 
 // ------------------------------------------------------------------ profils
 export async function fetchProfile(id: string): Promise<Profile | null> {
-  return check(await supabase.from('profiles').select('*').eq('id', id).maybeSingle()) as Profile | null;
+  return check(await supabase.from('profiles').select(PROFILE_FIELDS).eq('id', id).maybeSingle()) as unknown as Profile | null;
 }
 
 export async function fetchZone(id: string): Promise<Zone | null> {
@@ -78,18 +84,16 @@ export async function fetchServices(zoneId: string): Promise<Profile[]> {
   return check(
     await supabase
       .from('profiles')
-      .select('*')
+      .select(PROFILE_FIELDS)
       .eq('home_zone_id', zoneId)
       .eq('kind', 'service')
       .eq('is_banned', false)
       .order('display_name'),
-  ) as Profile[];
+  ) as unknown as Profile[];
 }
 
-export async function fetchMembers(zoneId: string): Promise<Profile[]> {
-  return check(
-    await supabase.from('profiles').select('*').eq('home_zone_id', zoneId).order('created_at', { ascending: false }),
-  ) as Profile[];
+export async function fetchMembers(): Promise<MemberAdmin[]> {
+  return check(await supabase.rpc('admin_members')) as MemberAdmin[];
 }
 
 // ------------------------------------------------------------------ fil
@@ -243,13 +247,23 @@ export async function createInvitations(
 }
 
 export async function fetchInvitations(): Promise<Invitation[]> {
-  return check(
-    await supabase
-      .from('invitations')
-      .select('code, max_uses, used_count, note, expires_at, created_at')
-      .order('created_at', { ascending: false })
-      .limit(200),
-  ) as Invitation[];
+  return check(await supabase.rpc('admin_invitations')) as Invitation[];
+}
+
+// ------------------------------------------------------------------ parrainage
+export async function fetchMyInvitations(): Promise<MyInvitation[]> {
+  return check(await supabase.rpc('my_invitations')) as MyInvitation[];
+}
+
+export async function fetchInvitesPerMember(zoneId: string): Promise<number> {
+  const row = check(
+    await supabase.from('zones').select('invites_per_member').eq('id', zoneId).maybeSingle(),
+  ) as { invites_per_member: number } | null;
+  return row?.invites_per_member ?? 0;
+}
+
+export async function setInvitesPerMember(count: number): Promise<void> {
+  check(await supabase.rpc('admin_set_invites_per_member', { p_count: count }));
 }
 
 export async function revokeInvitation(code: string): Promise<void> {

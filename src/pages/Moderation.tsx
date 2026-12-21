@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   createInvitations,
   fetchInvitations,
+  fetchInvitesPerMember,
   fetchMembers,
   fetchModerationQueue,
   moderateComment,
@@ -9,11 +10,13 @@ import {
   resolveReport,
   revokeInvitation,
   setBanned,
+  setInvitesPerMember,
 } from '../lib/api';
+import { copyText, inviteMessage, whatsappShareUrl } from '../lib/invite';
 import { isAdmin, useAuth } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { shortDate, timeAgo } from '../lib/format';
-import { REASON_LABELS, type Invitation, type ModerationItem, type Profile } from '../lib/types';
+import { REASON_LABELS, type Invitation, type MemberAdmin, type ModerationItem } from '../lib/types';
 import { Avatar, Badges, Empty, ErrorBox, Spinner, toast } from '../components/ui';
 
 type Tab = 'signalements' | 'invitations' | 'membres';
@@ -42,8 +45,8 @@ export function Moderation() {
         )}
       </div>
       {tab === 'signalements' && <Reports />}
-      {tab === 'invitations' && admin && <Invitations />}
-      {tab === 'membres' && admin && <Members zoneId={profile!.home_zone_id} />}
+      {tab === 'invitations' && admin && <Invitations zoneId={profile!.home_zone_id} />}
+      {tab === 'membres' && admin && <Members />}
     </div>
   );
 }
@@ -173,15 +176,48 @@ function Reports() {
 }
 
 // ------------------------------------------------------------------ invitations
-function inviteLink(code: string): string {
-  return `${window.location.origin}/#/inscription?code=${code}`;
+function ParrainageSetting({ zoneId }: { zoneId: string }) {
+  const [value, setValue] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetchInvitesPerMember(zoneId)
+      .then(setValue)
+      .catch(() => setValue(null));
+  }, [zoneId]);
+
+  async function save(n: number) {
+    setBusy(true);
+    try {
+      await setInvitesPerMember(n);
+      setValue(n);
+      toast(n === 0 ? 'Parrainage coupé.' : `Chaque membre a maintenant ${n} code${n > 1 ? 's' : ''}.`);
+    } catch (e) {
+      toast(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2 className="section-title">Parrainage par les membres</h2>
+      <p className="muted small">
+        Nombre de codes que chaque membre peut envoyer à ses voisins. Un code utilisé est remplacé, dans la limite de 10
+        invitations par membre et par mois. 0 coupe le parrainage.
+      </p>
+      <div className="chips">
+        {[0, 1, 2, 3, 5, 10].map((n) => (
+          <button key={n} className={`chip${value === n ? ' selected' : ''}`} disabled={busy} onClick={() => save(n)}>
+            {n === 0 ? 'Coupé' : n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
-function inviteMessage(code: string): string {
-  return `Je t'invite sur YIRI, le réseau des habitants de Somgandé. Ton code d'invitation : ${code}\nInscris-toi ici : ${inviteLink(code)}`;
-}
-
-function Invitations() {
+function Invitations({ zoneId }: { zoneId: string }) {
   const [list, setList] = useState<Invitation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(5);
@@ -219,12 +255,7 @@ function Invitations() {
   }
 
   async function copy(code: string) {
-    try {
-      await navigator.clipboard.writeText(inviteMessage(code));
-      toast('Message d\'invitation copié.');
-    } catch {
-      toast(code);
-    }
+    toast((await copyText(inviteMessage(code))) ? "Message d'invitation copié." : code);
   }
 
   async function revoke(code: string) {
@@ -241,6 +272,7 @@ function Invitations() {
 
   return (
     <>
+      <ParrainageSetting zoneId={zoneId} />
       <form className="card" onSubmit={generate}>
         <h2 className="section-title">Créer des codes</h2>
         <div className="grid-2">
@@ -284,12 +316,15 @@ function Invitations() {
                 {inv.expires_at && ` · ${expired ? 'expiré' : 'jusqu\'au ' + shortDate(inv.expires_at)}`}
               </span>
             </div>
-            {inv.note && <p className="muted small">{inv.note}</p>}
+            <p className="muted small">
+              {inv.created_by_name ? `Émis par ${inv.created_by_name}` : 'Code de départ'}
+              {inv.note && inv.note !== 'Parrainage' && ` · ${inv.note}`}
+            </p>
             {!expired && !full && (
               <div className="report-actions">
                 <a
                   className="btn btn-whatsapp btn-sm"
-                  href={`https://wa.me/?text=${encodeURIComponent(inviteMessage(inv.code))}`}
+                  href={whatsappShareUrl(inviteMessage(inv.code))}
                   target="_blank"
                   rel="noopener"
                 >
@@ -311,17 +346,17 @@ function Invitations() {
 }
 
 // ------------------------------------------------------------------ membres
-function Members({ zoneId }: { zoneId: string }) {
-  const [members, setMembers] = useState<Profile[] | null>(null);
+function Members() {
+  const [members, setMembers] = useState<MemberAdmin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setMembers(await fetchMembers(zoneId));
+      setMembers(await fetchMembers());
     } catch (e) {
       setError(friendlyError(e));
     }
-  }, [zoneId]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -339,7 +374,11 @@ function Members({ zoneId }: { zoneId: string }) {
           <div>
             <strong>{m.display_name}</strong> <Badges kind={m.kind} role={m.role} category={m.service_category} />
             {m.is_banned && <span className="badge badge-danger">Suspendu</span>}
-            <div className="muted small">Inscrit le {shortDate(m.created_at)}</div>
+            <div className="muted small">
+              Inscrit le {shortDate(m.created_at)}
+              {m.invited_by_name ? ` · invité par ${m.invited_by_name}` : ''}
+              {m.invitees > 0 ? ` · ${m.invitees} filleul${m.invitees > 1 ? 's' : ''}` : ''}
+            </div>
           </div>
         </a>
       ))}

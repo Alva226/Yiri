@@ -16,6 +16,10 @@
   avec jusqu'à 4 photos compressées, commentaires, j'aime, annuaire des artisans, fiches profil,
   mon profil, espace modération (signalements, invitations, membres), charte et confidentialité.
 - Vérification visuelle de tous les écrans sur un téléphone simulé (390 × 844), sans erreur.
+- **Parrainage** (`0002_parrainage.sql`) : chaque membre a 3 codes (réglable par l'admin de 0 à 10),
+  renouvelés quand ils servent, plafond 10 invitations/mois ; chaque compte garde son parrain ;
+  les codes d'un membre suspendu ne marchent plus ; colonnes privées des profils masquées aux membres.
+  77 tests passent au total.
 
 ### Décisions prises (et pourquoi)
 | Décision | Raison |
@@ -30,6 +34,7 @@
 | Photos dans un stockage public, chemins impossibles à deviner | Simple, rapide, consultable hors connexion. |
 | Masquage automatique après 3 signalements | Protège le fil quand aucun modérateur n'est disponible. |
 | Pas de GPS, pas d'alertes sécurité en V1 | Moins de données sensibles ; risques de fausses alertes. |
+| Croissance par parrainage avant l'inscription libre | Gratuit, sans intervention d'Alva, traçable. Inscription libre + SMS seulement pour l'ouverture large (coût ~0,20–0,26 $/SMS chez les fournisseurs internationaux, beaucoup moins en local : devis à demander). |
 
 ### Prochaines étapes
 1. ~~Comptes GitHub et Supabase, schéma appliqué, « Confirm email » désactivé, code poussé~~ (fait le 21/12).
@@ -40,6 +45,11 @@
 6. Avant l'ouverture large : passer Supabase en formule Pro (sauvegardes, pas de mise en veille),
    compléter la charte et la politique de confidentialité, faire les démarches auprès de l'autorité
    de protection des données.
+
+### Migrations appliquées en production
+- `0001_schema_v1.sql` + `seed.sql` — 21/12/2026
+- `0002_parrainage.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Le code en ligne fonctionne avec ou
+  sans, mais les écrans de parrainage et la liste des membres affichent une erreur tant qu'elle manque.
 
 ### Points ouverts / risques
 - **Domaine de l'identifiant technique** (`VITE_LOGIN_DOMAIN`, par défaut `membres.yiri.app`) : si Supabase
@@ -58,3 +68,5 @@
 - **21/12/2026 (suite)** — Hébergement Cloudflare en Worker avec fichiers statiques (`wrangler.jsonc`).
   Site en ligne ; vérifié : la page d'inscription interroge bien Supabase (faux code refusé).
   Prochaine action : Alva crée son compte admin avec le code issu de `seed.sql`.
+- **21/12/2026 (suite)** — Parrainage codé, testé (25 nouveaux tests) et publié. Migration 0002 à coller
+  dans Supabase par Alva. Message de présentation de YIRI rédigé pour les premiers invités.

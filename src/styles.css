@@ -1164,3 +1164,27 @@ textarea.input {
 .legal article li {
   margin-bottom: 6px;
 }
+
+/* --------------------------------------------------------------- parrainage */
+.invite-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+}
+
+.invite-cta > span:nth-child(2) {
+  flex: 1;
+}
+
+.invite-cta-icon {
+  font-size: 1.6rem;
+}
+
+.invited-line {
+  margin: 6px 0;
+}
+
+.feed-toolbar .link-btn {
+  margin-left: 8px;
+}

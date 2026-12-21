@@ -41,6 +41,11 @@ Chaque modification poussée sur GitHub redéploie le site automatiquement.
 2. *Modération* → *Invitations* → créer quelques codes → les envoyer par WhatsApp.
 3. Sur Android : *Profil* → *Installer l'application*. Sur iPhone : *Partager* → *Sur l'écran d'accueil*.
 
+## Mises à jour de la base
+
+Chaque nouveau fichier `supabase/migrations/000X_….sql` se colle une seule fois dans *SQL Editor* → *Run*,
+dans l'ordre des numéros. Le journal indique lesquels sont déjà appliqués.
+
 ## Opérations courantes
 
 | Besoin | Où |
@@ -49,4 +54,6 @@ Chaque modification poussée sur GitHub redéploie le site automatiquement.
 | Nommer un modérateur | Sa fiche → *Options* → *Nommer modérateur* |
 | Suspendre un compte | Sa fiche → *Options* → *Suspendre* |
 | Voir les signalements | Onglet *Modération* |
+| Régler le parrainage (codes par membre) | *Modération* → *Invitations* → « Parrainage par les membres » |
+| Voir qui a invité qui | *Modération* → *Membres* |
 | Rejouer les tests de sécurité (développeur) | `npm run test:db` avec un PostgreSQL + PostGIS local |

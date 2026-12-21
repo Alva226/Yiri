@@ -74,6 +74,30 @@ export interface Invitation {
   note: string | null;
   expires_at: string | null;
   created_at: string;
+  created_by_name: string | null;
+}
+
+export interface MyInvitation {
+  code: string;
+  used_count: number;
+  max_uses: number;
+  expires_at: string | null;
+  created_at: string;
+  used_by_name: string | null;
+}
+
+export interface MemberAdmin {
+  id: string;
+  display_name: string;
+  kind: ProfileKind;
+  role: MemberRole;
+  is_banned: boolean;
+  avatar_path: string | null;
+  service_category: string | null;
+  created_at: string;
+  invited_by: string | null;
+  invited_by_name: string | null;
+  invitees: number;
 }
 
 export interface ModerationItem {

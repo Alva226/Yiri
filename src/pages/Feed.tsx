@@ -79,9 +79,14 @@ export function Feed() {
 
       <div className="feed-toolbar">
         <span>Fil de {zone?.name ?? 'Somgandé'}</span>
-        <button className="link-btn" onClick={load} disabled={loading}>
-          {loading ? 'Actualisation…' : '↻ Actualiser'}
-        </button>
+        <span>
+          <a className="link-btn" href="#/inviter">
+            🤝 Inviter
+          </a>
+          <button className="link-btn" onClick={load} disabled={loading}>
+            {loading ? 'Actualisation…' : '↻ Actualiser'}
+          </button>
+        </span>
       </div>
 
       {stale && posts.length > 0 && (

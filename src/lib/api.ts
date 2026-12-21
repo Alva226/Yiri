@@ -331,6 +331,33 @@ export async function fetchMyFinishedGames(uid: string): Promise<LudoGame[]> {
   ) as unknown as LudoGame[];
 }
 
+/** Derniers résultats du quartier (toutes parties terminées). */
+export async function fetchZoneResults(zoneId: string): Promise<LudoGame[]> {
+  return check(
+    await supabase
+      .from('ludo_games')
+      .select(GAME_FIELDS)
+      .eq('zone_id', zoneId)
+      .eq('status', 'termine')
+      .order('finished_at', { ascending: false })
+      .limit(10),
+  ) as unknown as LudoGame[];
+}
+
+/** Nombre de parties lancées aujourd'hui dans le quartier (hors défis annulés). */
+export async function fetchTodayCount(zoneId: string): Promise<number> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const { count, error } = await supabase
+    .from('ludo_games')
+    .select('id', { count: 'exact', head: true })
+    .eq('zone_id', zoneId)
+    .neq('status', 'annule')
+    .gte('created_at', start.toISOString());
+  if (error) return 0;
+  return count ?? 0;
+}
+
 export async function fetchGame(id: string): Promise<LudoGame | null> {
   return check(
     await supabase.from('ludo_games').select(GAME_FIELDS).eq('id', id).maybeSingle(),

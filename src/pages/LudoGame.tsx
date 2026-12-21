@@ -41,6 +41,17 @@ export function LudoGame({ id }: { id: string }) {
     load();
   }, [load]);
 
+  // Quand un voisin rejoint ma session : petite vibration et message.
+  const prevStatus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game) return;
+    if (prevStatus.current === 'ouvert' && game.status === 'en_cours' && game.created_by === uid) {
+      navigator.vibrate?.([120, 60, 120]);
+      toast(`${game.jaune?.display_name ?? 'Un voisin'} a rejoint ta session : à vous de jouer !`);
+    }
+    prevStatus.current = game.status;
+  }, [game, uid]);
+
   const mine = game ? myColor(game, uid) : null;
   const myTurn = !!game && game.status === 'en_cours' && mine !== null && game.turn === mine;
 
@@ -161,16 +172,19 @@ export function LudoGame({ id }: { id: string }) {
     if (game.created_by === uid) {
       banner = (
         <>
-          <p>
-            {game.invited ? `Défi envoyé à ${game.invited.display_name}. ` : 'Défi ouvert à tout le quartier. '}
-            La partie commencera dès qu'il sera accepté.
+          <p className="waiting-line">
+            <span className="waiting-dot" aria-hidden />
+            {game.invited
+              ? `Défi envoyé à ${game.invited.display_name}. La partie commence dès qu'il accepte.`
+              : 'Session ouverte à tout le quartier : en attente d’un adversaire…'}
           </p>
+          <p className="muted small">Tu peux quitter cet écran : tu seras prévenu ici et dans l'onglet Jeux.</p>
           <div className="report-actions">
             <a className="btn btn-whatsapp btn-sm" href={whatsappShareUrl(shareText)} target="_blank" rel="noopener">
               Prévenir par WhatsApp
             </a>
             <button className="btn btn-light btn-sm" onClick={cancel}>
-              Annuler le défi
+              {game.invited ? 'Annuler le défi' : 'Fermer la session'}
             </button>
           </div>
         </>
@@ -179,12 +193,12 @@ export function LudoGame({ id }: { id: string }) {
       banner = (
         <>
           <p>
-            <strong>{names.rouge}</strong> {game.invited_id === uid ? 'te défie' : 'cherche un adversaire'}.
+            <strong>{names.rouge}</strong> {game.invited_id === uid ? 'te défie' : 'a ouvert une session et attend un adversaire'}.
             {game.message && <> « {game.message} »</>}
           </p>
           <div className="report-actions">
             <button className="btn btn-primary" onClick={accept} disabled={busy}>
-              Accepter le défi
+              {game.invited_id === uid ? 'Accepter le défi' : 'Rejoindre la session'}
             </button>
             {game.invited_id === uid && (
               <button className="btn btn-light" onClick={cancel}>

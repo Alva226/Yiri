@@ -4,7 +4,10 @@ import {
   fetchMyFinishedGames,
   fetchMyInvitations,
   fetchNeighbors,
+  fetchTodayCount,
+  fetchZoneResults,
   ludoAccept,
+  ludoCancel,
   ludoCreate,
   ludoLeaderboard,
   type LeaderRow,
@@ -16,16 +19,26 @@ import { timeAgo } from '../lib/format';
 import { inviteLink, whatsappShareUrl } from '../lib/invite';
 import { COLORS, homeCount, myColor, type LudoGame } from '../lib/ludo';
 import { go } from '../lib/router';
-import { Avatar, Empty, ErrorBox, Modal, Spinner, toast } from '../components/ui';
+import { Avatar, ErrorBox, Modal, Spinner, toast } from '../components/ui';
 
+const REFRESH_MS = 5000;
+/** Une session ouverte depuis plus longtemps n'est plus proposée aux autres. */
+const OPEN_MAX_AGE_MS = 6 * 3600 * 1000;
+
+/** Tableau de bord des rencontres : lancer une session, rejoindre celle d'un voisin, suivre le quartier. */
 export function Games() {
   const { profile, zone } = useAuth();
   const uid = profile!.id;
+  const zoneId = profile!.home_zone_id;
   const zoneName = zone?.name ?? 'Somgandé';
   const [active, setActive] = useState<LudoGame[] | null>(null);
-  const [finished, setFinished] = useState<LudoGame[]>([]);
+  const [results, setResults] = useState<LudoGame[]>([]);
+  const [mineFinished, setMineFinished] = useState<LudoGame[]>([]);
+  const [today, setToday] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const [joining, setJoining] = useState<string | null>(null);
   const [freeCode, setFreeCode] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -35,31 +48,81 @@ export function Games() {
   }, []);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
-      const [a, f] = await Promise.all([fetchActiveGames(profile!.home_zone_id), fetchMyFinishedGames(uid)]);
+      const [a, r, m, t] = await Promise.all([
+        fetchActiveGames(zoneId),
+        fetchZoneResults(zoneId),
+        fetchMyFinishedGames(uid),
+        fetchTodayCount(zoneId),
+      ]);
       setActive(a);
-      setFinished(f);
+      setResults(r);
+      setMineFinished(m);
+      setToday(t);
+      setError(null);
     } catch (e) {
       setError(friendlyError(e));
     }
-  }, [profile, uid]);
+  }, [zoneId, uid]);
 
+  // Rafraîchi toutes les 5 s tant que l'écran est affiché.
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 15000);
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, REFRESH_MS);
     return () => window.clearInterval(t);
   }, [load]);
 
-  async function accept(g: LudoGame) {
+  async function launch() {
+    setLaunching(true);
+    try {
+      const id = await ludoCreate(null, '');
+      go(`/jeux/partie/${id}`);
+    } catch (e) {
+      toast(friendlyError(e));
+      setLaunching(false);
+    }
+  }
+
+  async function join(g: LudoGame) {
+    setJoining(g.id);
     try {
       await ludoAccept(g.id);
       go(`/jeux/partie/${g.id}`);
     } catch (e) {
-      toast(friendlyError(e));
+      const msg = friendlyError(e);
+      toast(msg.includes("n'est plus disponible") ? "Trop tard : quelqu'un a déjà rejoint cette session." : msg);
+      setJoining(null);
       load();
     }
   }
+
+  async function cancel(g: LudoGame) {
+    try {
+      await ludoCancel(g.id);
+      toast('Session fermée.');
+      load();
+    } catch (e) {
+      toast(friendlyError(e));
+    }
+  }
+
+  const list = active ?? [];
+  const now = Date.now();
+  const isMyTurn = (g: LudoGame) => g.status === 'en_cours' && g.turn !== null && myColor(g, uid) === g.turn;
+  const myTurn = list.filter(isMyTurn);
+  const directForMe = list.filter((g) => g.status === 'ouvert' && g.invited_id === uid);
+  const myOpen = list.filter((g) => g.status === 'ouvert' && g.created_by === uid);
+  const openSessions = list.filter(
+    (g) =>
+      g.status === 'ouvert' &&
+      g.created_by !== uid &&
+      !g.invited_id &&
+      now - new Date(g.created_at).getTime() < OPEN_MAX_AGE_MS,
+  );
+  const inProgress = list.filter((g) => g.status === 'en_cours' && !isMyTurn(g));
+  const allInProgress = list.filter((g) => g.status === 'en_cours').length;
 
   const outsiderText = freeCode
     ? `Je te défie au Ludo sur YIRI, l'appli des habitants de ${zoneName} 🎲\n\n` +
@@ -67,114 +130,205 @@ export function Games() {
       `Ensuite va dans l'onglet Jeux, je t'attends !`
     : '';
 
-  const list = active ?? [];
-  const isMyTurn = (g: LudoGame) => g.status === 'en_cours' && g.turn !== null && myColor(g, uid) === g.turn;
-  const mineInProgress = list.filter((g) => g.status === 'en_cours' && myColor(g, uid));
-  const myTurn = mineInProgress.filter(isMyTurn);
-  const theirTurn = mineInProgress.filter((g) => !isMyTurn(g));
-  const forMe = list.filter((g) => g.status === 'ouvert' && g.created_by !== uid && (!g.invited_id || g.invited_id === uid));
-  const myOpen = list.filter((g) => g.status === 'ouvert' && g.created_by === uid);
-  const others = list.filter((g) => g.status === 'en_cours' && !myColor(g, uid)).slice(0, 5);
-
   return (
     <div className="page">
       <h1 className="page-title">🎲 Ludo de {zoneName}</h1>
-      <div className="card games-actions">
-        <button className="btn btn-primary btn-block" onClick={() => setCreating(true)}>
-          Lancer un défi
+
+      <section className="card launch-card">
+        <button className="btn btn-primary btn-block launch-btn" onClick={launch} disabled={launching || myOpen.length > 0}>
+          {launching ? 'Ouverture…' : '▶ Lancer une session'}
         </button>
-        {freeCode ? (
-          <a className="btn btn-light btn-block" href={whatsappShareUrl(outsiderText)} target="_blank" rel="noopener">
-            Défier un ami qui n'est pas encore sur YIRI
-          </a>
-        ) : (
-          freeCode === null && (
-            <p className="muted small center">
-              Pour défier quelqu'un qui n'est pas inscrit, il te faut un code d'invitation libre.
-            </p>
-          )
-        )}
+        <p className="muted small center">
+          {myOpen.length > 0
+            ? 'Ta session est ouverte : le premier voisin disponible va te rejoindre.'
+            : 'Ta session apparaît chez tous les voisins ; le premier qui la rejoint joue contre toi.'}
+        </p>
+        <div className="launch-secondary">
+          <button className="btn btn-light btn-sm" onClick={() => setCreating(true)}>
+            Défier un voisin précis
+          </button>
+          {freeCode && (
+            <a className="btn btn-light btn-sm" href={whatsappShareUrl(outsiderText)} target="_blank" rel="noopener">
+              Inviter un ami pas encore inscrit
+            </a>
+          )}
+        </div>
+      </section>
+
+      <div className="stats-row">
+        <Stat n={openSessions.length} label={openSessions.length > 1 ? 'sessions ouvertes' : 'session ouverte'} />
+        <Stat n={allInProgress} label={allInProgress > 1 ? 'parties en cours' : 'partie en cours'} />
+        <Stat n={today} label="aujourd'hui" />
       </div>
 
       {error && <ErrorBox message={error} onRetry={load} />}
       {!active && !error && <Spinner />}
 
-      {myTurn.length > 0 && <Section title="À toi de jouer" games={myTurn} uid={uid} highlight />}
-
-      {forMe.length > 0 && (
+      {myTurn.length > 0 && (
         <>
-          <h2 className="section-title outside">Défis à relever</h2>
-          {forMe.map((g) => (
-            <div key={g.id} className="card game-row">
-              <Avatar id={g.rouge?.id ?? g.created_by} name={g.rouge?.display_name ?? '?'} path={g.rouge?.avatar_path ?? null} />
-              <div className="game-info">
-                <strong>{g.rouge?.display_name ?? 'Un voisin'}</strong>
-                {g.invited_id === uid ? ' te défie' : ' cherche un adversaire'}
-                {g.message && <p className="game-message">« {g.message} »</p>}
-                <span className="muted small">{timeAgo(g.created_at)}</span>
-              </div>
-              <button className="btn btn-primary btn-sm" onClick={() => accept(g)}>
-                Accepter
-              </button>
-            </div>
+          <h2 className="section-title outside">⏰ À toi de jouer</h2>
+          {myTurn.map((g) => (
+            <MatchRow key={g.id} game={g} uid={uid} hot />
           ))}
         </>
       )}
 
-      {theirTurn.length > 0 && <Section title="En attente de ton adversaire" games={theirTurn} uid={uid} />}
-      {myOpen.length > 0 && <Section title="Tes défis lancés" games={myOpen} uid={uid} />}
+      {directForMe.length > 0 && (
+        <>
+          <h2 className="section-title outside">Défis pour toi</h2>
+          {directForMe.map((g) => (
+            <SessionCard key={g.id} game={g} label="te défie" action="Accepter" busy={joining === g.id} onJoin={() => join(g)} />
+          ))}
+        </>
+      )}
 
-      {active && list.length === 0 && finished.length === 0 && (
-        <Empty>
-          <p>Aucune partie pour l'instant. Lance le premier défi du quartier !</p>
-        </Empty>
+      <h2 className="section-title outside">Sessions ouvertes</h2>
+      {myOpen.map((g) => (
+        <div key={g.id} className="card session-card mine">
+          <span className="waiting-dot" aria-hidden />
+          <div className="session-info">
+            <strong>Ta session</strong>
+            <span className="muted small">
+              {g.invited ? `réservée à ${g.invited.display_name}` : 'en attente d’un adversaire'} · {timeAgo(g.created_at)}
+            </span>
+          </div>
+          <a className="btn btn-light btn-sm" href={`#/jeux/partie/${g.id}`}>
+            Ouvrir
+          </a>
+          <button className="btn btn-light btn-sm" onClick={() => cancel(g)}>
+            Fermer
+          </button>
+        </div>
+      ))}
+      {openSessions.map((g) => (
+        <SessionCard key={g.id} game={g} label="attend un adversaire" busy={joining === g.id} onJoin={() => join(g)} />
+      ))}
+      {active && openSessions.length === 0 && myOpen.length === 0 && (
+        <p className="muted center empty-line">Aucune session ouverte pour l'instant. Lance la tienne !</p>
+      )}
+
+      {inProgress.length > 0 && (
+        <>
+          <h2 className="section-title outside">Rencontres en cours</h2>
+          {inProgress.map((g) => (
+            <MatchRow key={g.id} game={g} uid={uid} />
+          ))}
+        </>
+      )}
+
+      {results.length > 0 && (
+        <>
+          <h2 className="section-title outside">Derniers résultats</h2>
+          <div className="card results">
+            {results.map((g) => (
+              <ResultLine key={g.id} game={g} uid={uid} />
+            ))}
+          </div>
+        </>
       )}
 
       <Leaderboard uid={uid} />
 
-      {others.length > 0 && <Section title="Ça joue dans le quartier" games={others} uid={uid} />}
-      {finished.length > 0 && <Section title="Tes dernières parties" games={finished} uid={uid} />}
+      {mineFinished.length > 0 && (
+        <>
+          <h2 className="section-title outside">Tes dernières parties</h2>
+          <div className="card results">
+            {mineFinished.map((g) => (
+              <ResultLine key={g.id} game={g} uid={uid} />
+            ))}
+          </div>
+        </>
+      )}
 
-      {creating && <NewChallenge zoneId={profile!.home_zone_id} uid={uid} onClose={() => setCreating(false)} />}
+      {creating && <NewChallenge zoneId={zoneId} uid={uid} onClose={() => setCreating(false)} />}
     </div>
   );
 }
 
-function Section({ title, games, uid, highlight }: { title: string; games: LudoGame[]; uid: string; highlight?: boolean }) {
+function Stat({ n, label }: { n: number; label: string }) {
   return (
-    <>
-      <h2 className="section-title outside">{title}</h2>
-      {games.map((g) => (
-        <GameRow key={g.id} game={g} uid={uid} highlight={highlight} />
-      ))}
-    </>
+    <div className="stat">
+      <strong>{n}</strong>
+      <span>{label}</span>
+    </div>
   );
 }
 
-function GameRow({ game: g, uid, highlight }: { game: LudoGame; uid: string; highlight?: boolean }) {
-  const mine = myColor(g, uid);
-  const rouge = g.rouge?.display_name ?? 'Compte supprimé';
-  const jaune = g.jaune?.display_name ?? (g.status === 'ouvert' ? g.invited?.display_name ?? 'Adversaire à trouver' : 'Compte supprimé');
-  let status = '';
-  if (g.status === 'ouvert') status = g.invited ? `En attente de ${g.invited.display_name}` : "En attente d'un adversaire";
-  else if (g.status === 'en_cours') status = g.turn === mine ? 'À toi de jouer' : `Au tour de ${g.turn === 'rouge' ? rouge : jaune}`;
-  else if (g.status === 'termine') status = g.winner === uid ? '🏆 Gagné' : mine ? 'Perdu' : 'Terminée';
-
+function SessionCard({
+  game: g,
+  label,
+  action = 'Rejoindre',
+  busy,
+  onJoin,
+}: {
+  game: LudoGame;
+  label: string;
+  action?: string;
+  busy: boolean;
+  onJoin: () => void;
+}) {
   return (
-    <a className={`card game-row${highlight ? ' game-row-hot' : ''}`} href={`#/jeux/partie/${g.id}`}>
-      <div className="game-vs">
+    <div className="card session-card">
+      <a href={`#/membre/${g.created_by}`}>
+        <Avatar id={g.created_by} name={g.rouge?.display_name ?? '?'} path={g.rouge?.avatar_path ?? null} size={44} />
+      </a>
+      <div className="session-info">
+        <span>
+          <strong>{g.rouge?.display_name ?? 'Un voisin'}</strong> {label}
+        </span>
+        {g.message && <span className="game-message">« {g.message} »</span>}
+        <span className="muted small">depuis {timeAgo(g.created_at).replace('il y a ', '')}</span>
+      </div>
+      <button className="btn btn-primary" onClick={onJoin} disabled={busy}>
+        {busy ? '…' : action}
+      </button>
+    </div>
+  );
+}
+
+function MatchRow({ game: g, uid, hot }: { game: LudoGame; uid: string; hot?: boolean }) {
+  const mine = myColor(g, uid);
+  const rouge = mine === 'rouge' ? 'Toi' : g.rouge?.display_name ?? 'Compte supprimé';
+  const jaune = mine === 'jaune' ? 'Toi' : g.jaune?.display_name ?? 'Compte supprimé';
+  const turnName = g.turn === 'rouge' ? rouge : jaune;
+  return (
+    <a className={`card match-row${hot ? ' hot' : ''}`} href={`#/jeux/partie/${g.id}`}>
+      <div className="match-side">
         <span className="dot" style={{ background: COLORS.rouge.fill }} />
-        <strong>{mine === 'rouge' ? 'Toi' : rouge}</strong>
-        <span className="muted small">{homeCount(g, 'rouge')}/4</span>
-        <span className="vs">vs</span>
+        <span className="match-name">{rouge}</span>
+      </div>
+      <div className="match-score">
+        <strong>
+          {homeCount(g, 'rouge')} – {homeCount(g, 'jaune')}
+        </strong>
+        <span className="muted small">{hot ? 'à toi !' : mine ? `tour de ${turnName}` : 'regarder'}</span>
+      </div>
+      <div className="match-side right">
+        <span className="match-name">{jaune}</span>
         <span className="dot" style={{ background: COLORS.jaune.fill }} />
-        <strong>{mine === 'jaune' ? 'Toi' : jaune}</strong>
-        {g.status !== 'ouvert' && <span className="muted small">{homeCount(g, 'jaune')}/4</span>}
       </div>
-      <div className="game-status">
-        <span className={g.turn === mine && g.status === 'en_cours' ? 'hot' : 'muted'}>{status}</span>
-        <span className="muted small">{timeAgo(g.last_action_at)}</span>
-      </div>
+    </a>
+  );
+}
+
+function ResultLine({ game: g, uid }: { game: LudoGame; uid: string }) {
+  const rougeWon = g.winner === g.player_rouge;
+  const name = (ref: LudoGame['rouge'], id: string | null) => (id === uid ? 'Toi' : ref?.display_name ?? 'Compte supprimé');
+  const winner = rougeWon ? name(g.rouge, g.player_rouge) : name(g.jaune, g.player_jaune);
+  const loser = rougeWon ? name(g.jaune, g.player_jaune) : name(g.rouge, g.player_rouge);
+  const score = rougeWon
+    ? `${homeCount(g, 'rouge')}–${homeCount(g, 'jaune')}`
+    : `${homeCount(g, 'jaune')}–${homeCount(g, 'rouge')}`;
+  return (
+    <a className="result-line" href={`#/jeux/partie/${g.id}`}>
+      <span>
+        🏆 <strong>{winner}</strong> {winner === 'Toi' ? 'bats' : 'bat'} {loser}
+        {g.end_reason === 'abandon' && <span className="muted"> (abandon)</span>}
+        {g.end_reason === 'forfait' && <span className="muted"> (forfait)</span>}
+      </span>
+      <span className="muted small">
+        {score} · {g.finished_at ? timeAgo(g.finished_at) : ''}
+      </span>
     </a>
   );
 }
@@ -240,10 +394,14 @@ function NewChallenge({ zoneId, uid, onClose }: { zoneId: string; uid: string; o
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!target) {
+      setError('Choisis le voisin à défier.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const id = await ludoCreate(target || null, message);
+      const id = await ludoCreate(target, message);
       onClose();
       go(`/jeux/partie/${id}`);
     } catch (err) {
@@ -253,12 +411,12 @@ function NewChallenge({ zoneId, uid, onClose }: { zoneId: string; uid: string; o
   }
 
   return (
-    <Modal title="Lancer un défi" onClose={onClose}>
+    <Modal title="Défier un voisin précis" onClose={onClose}>
       <form onSubmit={submit}>
         <label className="field">
           <span>Qui veux-tu défier ?</span>
           <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">Tout le quartier (le premier qui accepte)</option>
+            <option value="">Choisir…</option>
             {neighbors?.map((n) => (
               <option key={n.id} value={n.id}>
                 {n.display_name}
@@ -271,14 +429,14 @@ function NewChallenge({ zoneId, uid, onClose }: { zoneId: string; uid: string; o
           <input
             className="input"
             maxLength={140}
-            placeholder="Ex. : Qui me bat ce soir ?"
+            placeholder="Ex. : Revanche de samedi ?"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
         </label>
         {error && <p className="form-error">{error}</p>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Création…' : 'Lancer le défi'}
+          {busy ? 'Envoi…' : 'Envoyer le défi'}
         </button>
       </form>
     </Modal>

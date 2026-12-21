@@ -29,6 +29,11 @@
   défiée tant que le défi attend), phrases rapides, 300 caractères max, 20 messages/minute max ; même l'admin ne lit
   pas les conversations, sauf les messages signalés (masqués aussitôt, puis tranchés en Modération).
   130 tests passent au total.
+- **Tableau de bord des rencontres** (onglet Jeux, sans changement de base) : bouton « Lancer une session » en un
+  toucher (ouverte à tout le quartier, le premier qui rejoint joue), sessions ouvertes à rejoindre, compteurs
+  (sessions ouvertes, parties en cours, parties du jour), rencontres en cours avec score, derniers résultats du
+  quartier, classement ; rafraîchi toutes les 5 s. Une session ouverte depuis plus de 6 h n'est plus proposée.
+  Vibration + message quand un voisin rejoint ta session.
 
 ### Décisions prises (et pourquoi)
 | Décision | Raison |
@@ -89,3 +94,5 @@
   Le bouton « Publier » de la barre du bas devient un bouton flottant « + » sur le fil ; l'onglet Jeux prend sa place.
 - **21/12/2026 (soir)** — Migrations 0002 et 0003 confirmées en production. Discussion entre joueurs codée, testée
   et publiée ; migration 0004 à appliquer.
+- **21/12/2026 (soir, suite)** — Onglet Jeux refait en tableau de bord des rencontres (code seul, rien à appliquer
+  dans Supabase).

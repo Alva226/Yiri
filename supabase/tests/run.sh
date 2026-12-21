@@ -13,5 +13,5 @@ for m in migrations/0*.sql; do
   $P -d yiri_test -f "$m" > /dev/null
 done
 for t in tests/0[1-9]_*.sql; do
-  $P -d yiri_test -f "$t" 2>&1 | grep -oE "(OK|FAIL): .*|Tous les tests.*|ERROR: .*"
+  $P -d yiri_test -f "$t" 2>&1 | grep -oE "(OK|FAIL): .*|Tous les tests.*|ERROR: .*|ERREUR.*"
 done

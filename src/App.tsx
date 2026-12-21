@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useAuth, isModerator } from './lib/auth';
+import { fetchLudoAttention } from './lib/api';
 import { isConfigured } from './lib/supabase';
 import { useRoute } from './lib/router';
 import { Login, Signup, Welcome } from './pages/Auth';
@@ -11,6 +13,8 @@ import { MyProfile } from './pages/MyProfile';
 import { Moderation } from './pages/Moderation';
 import { Legal } from './pages/Legal';
 import { Invite } from './pages/Invite';
+import { Games } from './pages/Games';
+import { LudoGame } from './pages/LudoGame';
 import { Spinner, ToastHost, useOnline } from './components/ui';
 
 export default function App() {
@@ -26,7 +30,8 @@ function Routes() {
   const route = useRoute();
   const { loading, session, profile, zone, blocked, signOut } = useAuth();
   const online = useOnline();
-  const [page, param] = route;
+  const [page, param, param2] = route;
+  const attention = useLudoAttention(profile?.id ?? null, route.join('/'));
 
   if (!isConfigured) {
     return (
@@ -91,6 +96,9 @@ function Routes() {
     case 'inviter':
       content = <Invite />;
       break;
+    case 'jeux':
+      content = param === 'partie' && param2 ? <LudoGame key={param2} id={param2} /> : <Games />;
+      break;
     case 'moderation':
       content = isModerator(profile) ? <Moderation /> : <Feed />;
       break;
@@ -99,10 +107,11 @@ function Routes() {
   }
 
   const current = page ?? '';
-  const tab = (name: string, href: string, icon: string, label: string) => (
+  const tab = (name: string, href: string, icon: string, label: string, badge = 0) => (
     <a className={`nav-item${current === name ? ' active' : ''}`} href={href}>
       <span className="nav-icon" aria-hidden>
         {icon}
+        {badge > 0 && <span className="nav-badge">{badge}</span>}
       </span>
       <span>{label}</span>
     </a>
@@ -121,10 +130,27 @@ function Routes() {
       <nav className="bottom-nav">
         {tab('', '#/', '🏠', 'Fil')}
         {tab('annuaire', '#/annuaire', '🧰', 'Annuaire')}
-        {tab('publier', '#/publier', '➕', 'Publier')}
+        {tab('jeux', '#/jeux', '🎲', 'Jeux', attention)}
         {tab('moi', '#/moi', '👤', 'Profil')}
         {isModerator(profile) && tab('moderation', '#/moderation', '🛡️', 'Modération')}
       </nav>
     </div>
   );
+}
+
+/** Nombre de parties où c'est à moi de jouer (ou de répondre à un défi). */
+function useLudoAttention(uid: string | null, routeKey: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    const refresh = () => fetchLudoAttention(uid).then((n) => alive && setCount(n));
+    refresh();
+    const t = window.setInterval(refresh, 30000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [uid, routeKey]);
+  return count;
 }

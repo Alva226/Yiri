@@ -107,6 +107,10 @@ export function Feed() {
         <PostCard key={p.id} post={p} onChange={(u) => replace(p.id, u)} />
       ))}
 
+      <a className="fab" href="#/publier" aria-label="Publier">
+        ＋
+      </a>
+
       {posts.length > 0 && hasMore && !stale && (
         <button className="btn btn-light btn-block" onClick={loadMore} disabled={more}>
           {more ? 'Chargement…' : 'Voir les publications plus anciennes'}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchPostsByAuthor, fetchProfile, resetPassword, setBanned, setRole } from '../lib/api';
+import { fetchPostsByAuthor, fetchProfile, ludoCreate, resetPassword, setBanned, setRole } from '../lib/api';
 import { isAdmin, useAuth } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { prettyPhone, shortDate } from '../lib/format';
@@ -88,9 +88,26 @@ export function MemberPage({ id }: { id: string }) {
         </div>
         {m.bio && <p className="bio">{m.bio}</p>}
         <p className="muted small">Membre depuis le {shortDate(m.created_at)}</p>
-        <button className="btn btn-light btn-sm" onClick={() => setMenu(true)}>
-          ⋯ Options
-        </button>
+        <div className="report-actions center-actions">
+          {!m.is_banned && (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={async () => {
+                try {
+                  const id = await ludoCreate(m.id, '');
+                  go(`/jeux/partie/${id}`);
+                } catch (e) {
+                  toast(friendlyError(e));
+                }
+              }}
+            >
+              🎲 Défier au Ludo
+            </button>
+          )}
+          <button className="btn btn-light btn-sm" onClick={() => setMenu(true)}>
+            ⋯ Options
+          </button>
+        </div>
       </section>
 
       {m.kind === 'service' && (m.service_description || m.service_prices || m.service_area || m.contact_phone) && (

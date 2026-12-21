@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { compressImage } from './images';
+import type { LudoGame } from './ludo';
 import type {
   Comment,
   Invitation,
@@ -280,4 +281,117 @@ export async function deleteMyAccount(): Promise<void> {
   if (data?.length) await removePhotos(data.map((f) => `${uid}/${f.name}`)).catch(() => {});
   check(await supabase.rpc('delete_my_account'));
   await supabase.auth.signOut();
+}
+
+// ------------------------------------------------------------------ Ludo
+const GAME_FIELDS =
+  '*, rouge:profiles!ludo_games_player_rouge_fkey(id, display_name, avatar_path), ' +
+  'jaune:profiles!ludo_games_player_jaune_fkey(id, display_name, avatar_path), ' +
+  'invited:profiles!ludo_games_invited_id_fkey(id, display_name, avatar_path)';
+
+export interface Neighbor {
+  id: string;
+  display_name: string;
+  avatar_path: string | null;
+}
+
+export interface LeaderRow {
+  player_id: string;
+  display_name: string;
+  avatar_path: string | null;
+  wins: number;
+  games: number;
+}
+
+export async function fetchActiveGames(zoneId: string): Promise<LudoGame[]> {
+  return check(
+    await supabase
+      .from('ludo_games')
+      .select(GAME_FIELDS)
+      .eq('zone_id', zoneId)
+      .in('status', ['ouvert', 'en_cours'])
+      .order('last_action_at', { ascending: false })
+      .limit(100),
+  ) as unknown as LudoGame[];
+}
+
+export async function fetchMyFinishedGames(uid: string): Promise<LudoGame[]> {
+  return check(
+    await supabase
+      .from('ludo_games')
+      .select(GAME_FIELDS)
+      .eq('status', 'termine')
+      .or(`player_rouge.eq.${uid},player_jaune.eq.${uid}`)
+      .order('finished_at', { ascending: false })
+      .limit(10),
+  ) as unknown as LudoGame[];
+}
+
+export async function fetchGame(id: string): Promise<LudoGame | null> {
+  return check(
+    await supabase.from('ludo_games').select(GAME_FIELDS).eq('id', id).maybeSingle(),
+  ) as unknown as LudoGame | null;
+}
+
+/** Nombre de parties qui attendent une action de ma part (mon tour, ou défi reçu). */
+export async function fetchLudoAttention(uid: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('ludo_games')
+    .select('status, turn, player_rouge, player_jaune, invited_id')
+    .in('status', ['ouvert', 'en_cours'])
+    .or(`player_rouge.eq.${uid},player_jaune.eq.${uid},invited_id.eq.${uid}`);
+  if (error || !data) return 0;
+  return data.filter(
+    (g) =>
+      (g.status === 'ouvert' && g.invited_id === uid) ||
+      (g.status === 'en_cours' &&
+        ((g.turn === 'rouge' && g.player_rouge === uid) || (g.turn === 'jaune' && g.player_jaune === uid))),
+  ).length;
+}
+
+export async function fetchNeighbors(zoneId: string, exceptId: string): Promise<Neighbor[]> {
+  return check(
+    await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_path')
+      .eq('home_zone_id', zoneId)
+      .eq('is_banned', false)
+      .neq('id', exceptId)
+      .order('display_name')
+      .limit(500),
+  ) as Neighbor[];
+}
+
+export async function ludoCreate(invitedId: string | null, message: string): Promise<string> {
+  return check(
+    await supabase.rpc('ludo_create', { p_invited: invitedId, p_message: message.trim() || null }),
+  ) as string;
+}
+
+export async function ludoAccept(id: string): Promise<LudoGame> {
+  return check(await supabase.rpc('ludo_accept', { p_game: id })) as LudoGame;
+}
+
+export async function ludoCancel(id: string): Promise<void> {
+  check(await supabase.rpc('ludo_cancel', { p_game: id }));
+}
+
+export async function ludoRoll(id: string): Promise<LudoGame> {
+  return check(await supabase.rpc('ludo_roll', { p_game: id })) as LudoGame;
+}
+
+export async function ludoMove(id: string, token: number): Promise<LudoGame> {
+  return check(await supabase.rpc('ludo_move', { p_game: id, p_token: token })) as LudoGame;
+}
+
+export async function ludoResign(id: string): Promise<LudoGame> {
+  return check(await supabase.rpc('ludo_resign', { p_game: id })) as LudoGame;
+}
+
+export async function ludoClaimForfeit(id: string): Promise<LudoGame> {
+  return check(await supabase.rpc('ludo_claim_forfeit', { p_game: id })) as LudoGame;
+}
+
+export async function ludoLeaderboard(since: string | null): Promise<LeaderRow[]> {
+  return check(await supabase.rpc('ludo_leaderboard', { p_since: since })) as LeaderRow[];
 }

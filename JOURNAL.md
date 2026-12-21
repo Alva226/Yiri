@@ -20,6 +20,11 @@
   renouvelés quand ils servent, plafond 10 invitations/mois ; chaque compte garde son parrain ;
   les codes d'un membre suspendu ne marchent plus ; colonnes privées des profils masquées aux membres.
   77 tests passent au total.
+- **Ludo intégré** (`0003_ludo.sql`) : défis (ouverts ou adressés), partie à deux jouée dans l'appli,
+  dé tiré par le serveur, règles et coups vérifiés par la base (aucune triche possible côté téléphone),
+  forfait après 24 h d'inactivité, abandon, classement mensuel (parties abandonnées avant 20 coups exclues),
+  onglet Jeux avec pastille « à toi de jouer », bouton « Défier au Ludo » sur les fiches.
+  109 tests passent, dont 30 parties complètes simulées. **Aucune mise d'argent** (voir décisions).
 
 ### Décisions prises (et pourquoi)
 | Décision | Raison |
@@ -34,6 +39,7 @@
 | Photos dans un stockage public, chemins impossibles à deviner | Simple, rapide, consultable hors connexion. |
 | Masquage automatique après 3 signalements | Protège le fil quand aucun modérateur n'est disponible. |
 | Pas de GPS, pas d'alertes sécurité en V1 | Moins de données sensibles ; risques de fausses alertes. |
+| Ludo sans argent | Encaisser des mises et payer le gagnant = organiser des paris (secteur réservé, cf. projet de décret LONAB) ; dette de jeu sans action en justice (art. 1965 C. civ.) ; litiges et fraude. Alternative retenue : jeu intégré + classement ; tournois à lots offerts par des commerçants à valider par un juriste. |
 | Croissance par parrainage avant l'inscription libre | Gratuit, sans intervention d'Alva, traçable. Inscription libre + SMS seulement pour l'ouverture large (coût ~0,20–0,26 $/SMS chez les fournisseurs internationaux, beaucoup moins en local : devis à demander). |
 
 ### Prochaines étapes
@@ -50,6 +56,7 @@
 - `0001_schema_v1.sql` + `seed.sql` — 21/12/2026
 - `0002_parrainage.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Le code en ligne fonctionne avec ou
   sans, mais les écrans de parrainage et la liste des membres affichent une erreur tant qu'elle manque.
+- `0003_ludo.sql` — **à appliquer par Alva, après 0002** (fichier envoyé le 21/12). Sans elle, l'onglet Jeux affiche une erreur.
 
 ### Points ouverts / risques
 - **Domaine de l'identifiant technique** (`VITE_LOGIN_DOMAIN`, par défaut `membres.yiri.app`) : si Supabase
@@ -58,6 +65,8 @@
   dans le stockage (Supabase interdit de les effacer en SQL). Prévoir un nettoyage périodique.
 - **Textes légaux** : brouillons dans `src/pages/Legal.tsx`, passages [entre crochets] à compléter.
 - **Formule gratuite Supabase** : le projet s'endort après une semaine sans activité. Pro avant l'ouverture.
+- **Durée d'une partie de Ludo** : ~160 actions (lancers + coups) en moyenne. Rapide quand les deux joueurs sont
+  connectés (rafraîchissement toutes les 2,5 s), longue en différé. Pistes : notifications push, mode « rapide » à 2 pions.
 - Taille de l'appli : ~127 Ko compressés au premier chargement (React + Supabase), ensuite en cache.
 
 ## Historique
@@ -70,3 +79,6 @@
   Prochaine action : Alva crée son compte admin avec le code issu de `seed.sql`.
 - **21/12/2026 (suite)** — Parrainage codé, testé (25 nouveaux tests) et publié. Migration 0002 à coller
   dans Supabase par Alva. Message de présentation de YIRI rédigé pour les premiers invités.
+- **21/12/2026 (suite)** — Demande d'Alva : défis de Ludo avec mises en argent. Partie argent refusée (raisons
+  juridiques ci-dessus). Ludo intégré sans argent codé, testé et publié ; migration 0003 à appliquer.
+  Le bouton « Publier » de la barre du bas devient un bouton flottant « + » sur le fil ; l'onglet Jeux prend sa place.

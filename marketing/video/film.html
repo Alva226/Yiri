@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 540px; height: 960px; overflow: hidden; background: #0b1530; }
+  body { font-family: 'Inter', 'Noto Color Emoji', sans-serif; color: #fff; position: relative; }
+  .layer { position: absolute; inset: 0; }
+  #bg { background: linear-gradient(160deg, #1877F2 0%, #3b4fd8 45%, #7b3fe4 100%); }
+  .blob { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.08); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .title { position: absolute; left: 36px; right: 36px; top: 70px; font-weight: 900; font-size: 38px;
+           line-height: 1.12; letter-spacing: -0.5px; text-shadow: 0 2px 12px rgba(0,0,0,0.18); }
+  .title.center { text-align: center; }
+  .caption { position: absolute; left: 30px; right: 30px; bottom: 42px; text-align: center; font-weight: 700;
+             font-size: 21px; }
+  .chip { display: inline-block; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
+          border-radius: 999px; padding: 7px 16px; margin: 3px; font-weight: 700; font-size: 18px; }
+
+  /* Téléphone */
+  .phone { position: absolute; left: 50%; width: 284px; height: 606px; margin-left: -142px;
+           background: #111; border-radius: 38px; padding: 9px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }
+  .screen { position: relative; width: 266px; height: 588px; border-radius: 30px; overflow: hidden; background: #F0F2F5; }
+  .screen .head { position: absolute; left: 0; top: 0; width: 266px; height: 36px; overflow: hidden; z-index: 3; }
+  .screen .head img, .screen .nav img { position: absolute; left: 0; width: 266px; }
+  .screen .nav { position: absolute; left: 0; bottom: 0; width: 266px; height: 41px; overflow: hidden; z-index: 3; }
+  .screen .nav img { bottom: 0; }
+  .screen .body { position: absolute; left: 0; top: 36px; bottom: 41px; width: 266px; overflow: hidden; }
+  .screen .body img { position: absolute; left: 0; top: 0; width: 266px; }
+  .screen .full { position: absolute; inset: 0; z-index: 4; }
+  .screen .full img { width: 266px; }
+
+  /* Scène 2 : messages qui s'empilent */
+  .chatwin { position: absolute; left: 40px; right: 40px; top: 230px; height: 560px; background: #e9e2d6;
+             border-radius: 26px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+  .chathead { height: 58px; background: #2b3a4a; display: flex; align-items: center; padding: 0 18px; gap: 12px;
+              font-weight: 800; font-size: 18px; }
+  .chathead .av { width: 34px; height: 34px; border-radius: 50%; background: #8aa0b4; display: grid; place-items: center; font-size: 18px; }
+  .bubble { position: absolute; max-width: 78%; padding: 9px 13px; border-radius: 14px; font-size: 16px; color: #1c1e21;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.15); font-weight: 500; }
+  .bubble .who { display: block; font-size: 12px; font-weight: 800; margin-bottom: 2px; }
+  .unread { position: absolute; left: 50%; top: 812px; transform: translateX(-50%); background: #e53935; color: #fff;
+            font-weight: 900; font-size: 22px; padding: 10px 22px; border-radius: 999px; white-space: nowrap; }
+
+  /* Logo */
+  .logo { font-weight: 900; letter-spacing: -4px; text-align: center; }
+  .pin { display: inline-block; }
+
+  /* Dé */
+  .die { position: absolute; width: 96px; height: 96px; background: #fff; border-radius: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+  .pip { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #1c1e21; margin: -9px 0 0 -9px; }
+
+  .confetti { position: absolute; width: 10px; height: 16px; border-radius: 2px; }
+
+  .trust { position: absolute; left: 44px; right: 44px; display: flex; align-items: center; gap: 18px;
+           background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); border-radius: 22px;
+           padding: 20px 22px; font-size: 23px; font-weight: 800; }
+  .trust .ico { font-size: 40px; width: 52px; text-align: center; }
+  .cta-btn { position: absolute; left: 60px; right: 60px; background: #fff; color: #1877F2; text-align: center;
+             font-weight: 900; font-size: 24px; padding: 18px 10px; border-radius: 999px; box-shadow: 0 12px 30px rgba(0,0,0,0.25); }
+</style>
+</head>
+<body>
+  <div id="bg" class="layer"></div>
+  <div id="blobs" class="layer"></div>
+
+  <!-- 1. Ouverture -->
+  <section id="s1" class="scene">
+    <div id="s1logo" class="logo" style="position:absolute;left:0;right:0;top:330px;font-size:150px;">YIRI</div>
+    <div id="s1tag" style="position:absolute;left:30px;right:30px;top:520px;text-align:center;font-size:28px;font-weight:800;">
+      Le réseau des habitants<br />de Somgandé
+    </div>
+    <div id="s1pin" style="position:absolute;left:0;right:0;top:640px;text-align:center;font-size:20px;font-weight:600;opacity:.9;">
+      📍 Ouagadougou
+    </div>
+  </section>
+
+  <!-- 2. Le problème -->
+  <section id="s2" class="scene" style="background:#14213d;">
+    <div class="title" id="s2t">Les nouvelles du quartier se perdent…</div>
+    <div class="chatwin">
+      <div class="chathead"><span class="av">👥</span> Groupe du quartier</div>
+      <div id="s2msgs" style="position:absolute;left:0;right:0;top:58px;bottom:0;overflow:hidden;"></div>
+    </div>
+    <div class="unread" id="s2unread">248 messages non lus</div>
+  </section>
+
+  <!-- 3. Le fil -->
+  <section id="s3" class="scene">
+    <div class="title" id="s3t">Tout Somgandé,<br />au même endroit</div>
+    <div class="phone" id="s3phone" style="top:200px">
+      <div class="screen">
+        <div class="head"><img src="screens/fil_vue.png" /></div>
+        <div class="body"><img id="s3body" src="screens/fil_contenu.png" /></div>
+        <div class="nav"><img src="screens/fil_vue.png" /></div>
+      </div>
+    </div>
+    <div class="caption" id="s3c"><span class="chip">Annonces</span><span class="chip">Entraide</span><span class="chip">Objets perdus</span></div>
+  </section>
+
+  <!-- 4. L'annuaire -->
+  <section id="s4" class="scene">
+    <div class="title" id="s4t">Les artisans d'à côté,<br />à portée de main</div>
+    <div class="phone" id="s4phone" style="top:200px">
+      <div class="screen">
+        <div class="head"><img src="screens/annuaire_vue.png" /></div>
+        <div class="body" id="s4a"><img src="screens/annuaire_contenu.png" /></div>
+        <div class="body" id="s4b" style="opacity:0"><img id="s4bimg" src="screens/service_contenu.png" /></div>
+        <div class="nav"><img src="screens/annuaire_vue.png" /></div>
+      </div>
+    </div>
+    <div class="caption" id="s4c">Appelle ou écris sur WhatsApp<br />en un toucher</div>
+  </section>
+
+  <!-- 5. Le Ludo -->
+  <section id="s5" class="scene">
+    <div class="title" id="s5t">Le Ludo entre voisins 🎲</div>
+    <div class="phone" id="s5phone" style="top:170px">
+      <div class="screen">
+        <div class="head"><img src="screens/partie_vue.png" /></div>
+        <div class="body"><img id="s5body" src="screens/partie_contenu.png" /></div>
+        <div class="nav"><img src="screens/partie_vue.png" /></div>
+      </div>
+    </div>
+    <div class="die" id="s5die"></div>
+    <div class="caption" id="s5c">Lance une session :<br />un voisin te rejoint</div>
+  </section>
+
+  <!-- 6. Les tournois -->
+  <section id="s6" class="scene">
+    <div id="confetti" class="layer"></div>
+    <div class="title" id="s6t">Des tournois gratuits,<br />des lots à gagner 🏆</div>
+    <div class="phone" id="s6phone" style="top:200px">
+      <div class="screen">
+        <div class="head"><img src="screens/jeux_vue.png" /></div>
+        <div class="body" id="s6a"><img src="screens/jeux_contenu.png" /></div>
+        <div class="body" id="s6b" style="opacity:0"><img src="screens/gagne_contenu.png" /></div>
+        <div class="nav"><img src="screens/jeux_vue.png" /></div>
+      </div>
+    </div>
+    <div class="caption" id="s6c">Participation gratuite</div>
+  </section>
+
+  <!-- 7. Confiance -->
+  <section id="s7" class="scene">
+    <div class="title" id="s7t">Un réseau de confiance</div>
+    <div class="trust" id="tr1" style="top:260px"><span class="ico">🔑</span>Entrée sur invitation</div>
+    <div class="trust" id="tr2" style="top:390px"><span class="ico">🛡️</span>Contenus modérés</div>
+    <div class="trust" id="tr3" style="top:520px"><span class="ico">🔒</span>Ton numéro n'est jamais affiché</div>
+  </section>
+
+  <!-- 8. Appel à l'action -->
+  <section id="s8" class="scene">
+    <div id="s8logo" class="logo" style="position:absolute;left:0;right:0;top:220px;font-size:120px;">YIRI</div>
+    <div id="s8a" style="position:absolute;left:30px;right:30px;top:390px;text-align:center;font-size:34px;font-weight:900;line-height:1.15;">
+      Rejoins tes voisins<br />sur YIRI
+    </div>
+    <div class="cta-btn" id="s8btn" style="top:540px">Demande ton code à un membre</div>
+    <div id="s8free" style="position:absolute;left:0;right:0;top:650px;text-align:center;font-size:24px;font-weight:800;">C'est gratuit</div>
+    <div id="s8url" style="position:absolute;left:20px;right:20px;top:860px;text-align:center;font-size:16px;font-weight:600;opacity:.85;">
+      yiri.ouedraogoisaacalvarez.workers.dev
+    </div>
+  </section>
+
+<script>
+const SCENES = [
+  ['s1', 0, 4.5], ['s2', 4.5, 10], ['s3', 10, 16.5], ['s4', 16.5, 22.5],
+  ['s5', 22.5, 29.5], ['s6', 29.5, 35.5], ['s7', 35.5, 40], ['s8', 40, 46],
+];
+const FADE = 0.45;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+// Apparition : opacité + glissement vers le haut, entre t0 et t0+d (secondes locales)
+function appear(el, lt, t0, d = 0.5, dy = 24) {
+  const p = easeOut((lt - t0) / d);
+  el.style.opacity = p;
+  el.style.transform = `translateY(${(1 - p) * dy}px)`;
+}
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+// Fond : bulles douces qui dérivent
+const blobs = [];
+{ const r = rng(11); for (let i = 0; i < 7; i++) { const b = document.createElement('div'); b.className = 'blob';
+  const s = 120 + r() * 260; b.style.width = b.style.height = s + 'px'; $('blobs').appendChild(b);
+  blobs.push({ el: b, x: r() * 540, y: r() * 960, vx: (r() - 0.5) * 18, vy: (r() - 0.5) * 18, s }); } }
+
+// Scène 2 : messages
+const MSGS = [
+  ['Aminata', 'Il y aura coupure d’eau demain ?', 0], ['Issouf', 'Qui connaît un bon mécanicien ?', 1],
+  ['Rasmané', '😂😂😂', 0], ['Mariam', 'Bonne fête à tous 🎉', 1], ['Paul', 'J’ai trouvé des clés devant la boutique…', 0],
+  ['Aminata', '??', 1], ['Karim', 'Vidéo transférée plusieurs fois', 0], ['Fati', 'Quelqu’un a l’info pour l’eau ?', 1],
+  ['Issouf', 'Toujours personne pour le mécanicien ?', 0],
+];
+const bubbles = MSGS.map(([who, text, side], i) => {
+  const b = document.createElement('div'); b.className = 'bubble';
+  b.innerHTML = `<span class="who" style="color:${['#e53935','#1e88e5','#43a047','#8e24aa','#fb8c00'][i % 5]}">${who}</span>${text}`;
+  b.style.background = side ? '#dcf8c6' : '#fff';
+  b.style[side ? 'right' : 'left'] = '14px';
+  $('s2msgs').appendChild(b); return b;
+});
+
+// Scène 5 : dé
+const PIPS = { 1: [[50,50]], 2: [[28,28],[72,72]], 3: [[28,28],[50,50],[72,72]], 4: [[28,28],[72,28],[28,72],[72,72]],
+  5: [[28,28],[72,28],[50,50],[28,72],[72,72]], 6: [[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]] };
+function drawDie(v) { const d = $('s5die'); d.innerHTML = PIPS[v].map(([x, y]) => `<span class="pip" style="left:${x}%;top:${y}%"></span>`).join(''); }
+
+// Scène 6 : confettis
+const conf = [];
+{ const r = rng(5); const cols = ['#FFD54F','#FF7043','#4FC3F7','#AED581','#F06292','#fff'];
+  for (let i = 0; i < 70; i++) { const c = document.createElement('div'); c.className = 'confetti';
+    c.style.background = cols[i % cols.length]; $('confetti').appendChild(c);
+    conf.push({ el: c, x: r() * 540, delay: r() * 2.5, speed: 140 + r() * 160, sway: r() * 40, rot: r() * 360, spin: (r() - 0.5) * 600 }); } }
+
+function render(t) {
+  // fond
+  for (const b of blobs) { const x = (b.x + b.vx * t) % 700 - 80, y = (b.y + b.vy * t) % 1100 - 80;
+    b.el.style.transform = `translate(${x}px, ${y}px)`; }
+  // visibilité des scènes (fondu enchaîné)
+  for (const [id, a, z] of SCENES) {
+    const el = $(id); let o = 0;
+    if (t >= a - FADE / 2 && t <= z + FADE / 2) o = Math.min(clamp((t - (a - FADE / 2)) / FADE), clamp(((z + FADE / 2) - t) / FADE));
+    if (id === 's1' && t < 1) o = 1;
+    if (id === 's8' && t > 45) o = 1;
+    el.style.opacity = o; el.style.display = o > 0 ? 'block' : 'none';
+  }
+  const L = (id) => t - SCENES.find((s) => s[0] === id)[1];
+
+  // 1
+  let lt = L('s1');
+  { const p = back((lt - 0.2) / 0.9); $('s1logo').style.transform = `scale(${0.3 + 0.7 * p})`; $('s1logo').style.opacity = clamp((lt - 0.2) / 0.3); }
+  appear($('s1tag'), lt, 1.2); appear($('s1pin'), lt, 1.9);
+
+  // 2
+  lt = L('s2'); appear($('s2t'), lt, 0.1);
+  bubbles.forEach((b, i) => {
+    const t0 = 0.5 + i * 0.42; const p = easeOut((lt - t0) / 0.3);
+    const n = Math.min(bubbles.length, Math.max(0, Math.floor((lt - 0.5) / 0.42) + 1)); // bulles déjà là
+    const y = 430 - (n - 1 - i) * 62; // les plus récentes en bas
+    b.style.opacity = i < n ? p : 0;
+    b.style.top = y + 'px'; b.style.transform = `scale(${0.85 + 0.15 * p})`;
+  });
+  { const u = $('s2unread'); const p = back((lt - 3.6) / 0.5); u.style.opacity = clamp((lt - 3.6) / 0.25);
+    u.style.transform = `translateX(-50%) scale(${(0.4 + 0.6 * p) * (1 + 0.04 * Math.sin(lt * 9))})`; }
+
+  // 3
+  lt = L('s3'); appear($('s3t'), lt, 0.1);
+  { const p = easeOut((lt - 0.2) / 0.8); $('s3phone').style.transform = `translateY(${(1 - p) * 500}px)`;
+    const s = easeInOut((lt - 1.6) / 4.2); $('s3body').style.transform = `translateY(${-s * 520}px)`; }
+  appear($('s3c'), lt, 1.0);
+
+  // 4
+  lt = L('s4'); appear($('s4t'), lt, 0.1);
+  { const p = easeOut((lt - 0.2) / 0.8); $('s4phone').style.transform = `translateY(${(1 - p) * 500}px)`;
+    const sw = easeInOut((lt - 2.4) / 0.5); $('s4a').style.opacity = 1 - sw; $('s4b').style.opacity = sw;
+    $('s4b').style.transform = `translateX(${(1 - sw) * 60}px)`;
+    const s = easeInOut((lt - 3.2) / 2.2); $('s4bimg').style.transform = `translateY(${-s * 260}px)`; }
+  appear($('s4c'), lt, 1.0);
+
+  // 5
+  lt = L('s5'); appear($('s5t'), lt, 0.1);
+  { const p = easeOut((lt - 0.2) / 0.8); $('s5phone').style.transform = `translateY(${(1 - p) * 500}px)`;
+    const s = easeInOut((lt - 1.4) / 1.6); $('s5body').style.transform = `translateY(${-s * 40}px)`;
+    const d = $('s5die'); const dp = back((lt - 2.2) / 0.6);
+    d.style.opacity = clamp((lt - 2.2) / 0.2); d.style.left = '392px'; d.style.top = '640px';
+    const rolling = lt < 4.0; const v = rolling ? 1 + (Math.floor(Math.max(0, lt) * 12) % 6) : 6;
+    drawDie(v); d.style.transform = `scale(${0.5 + 0.5 * dp}) rotate(${rolling ? Math.sin(lt * 20) * 25 : 0}deg)`; }
+  appear($('s5c'), lt, 1.0);
+
+  // 6
+  lt = L('s6'); appear($('s6t'), lt, 0.1);
+  { const p = easeOut((lt - 0.2) / 0.8); $('s6phone').style.transform = `translateY(${(1 - p) * 500}px)`;
+    const sw = easeInOut((lt - 2.8) / 0.5); $('s6a').style.opacity = 1 - sw; $('s6b').style.opacity = sw;
+    for (const c of conf) { const ct = lt - 2.9 - c.delay; if (ct < 0) { c.el.style.opacity = 0; continue; }
+      c.el.style.opacity = 1; const y = -30 + ct * c.speed, x = c.x + Math.sin(ct * 3 + c.rot) * c.sway;
+      c.el.style.transform = `translate(${x}px, ${y}px) rotate(${c.rot + ct * c.spin}deg)`; } }
+  appear($('s6c'), lt, 1.0);
+
+  // 7
+  lt = L('s7'); appear($('s7t'), lt, 0.1);
+  appear($('tr1'), lt, 0.6, 0.5, 40); appear($('tr2'), lt, 1.4, 0.5, 40); appear($('tr3'), lt, 2.2, 0.5, 40);
+
+  // 8
+  lt = L('s8');
+  { const p = back((lt - 0.2) / 0.8); $('s8logo').style.transform = `scale(${0.4 + 0.6 * p})`; $('s8logo').style.opacity = clamp((lt - 0.2) / 0.3); }
+  appear($('s8a'), lt, 0.9); appear($('s8btn'), lt, 1.6, 0.5, 30);
+  $('s8btn').style.transform += ` scale(${1 + 0.03 * Math.sin(Math.max(0, lt - 2.2) * 5)})`;
+  appear($('s8free'), lt, 2.3); appear($('s8url'), lt, 2.8);
+  // fondu au noir final
+  document.body.style.filter = t > 45.3 ? `brightness(${clamp((46 - t) / 0.7)})` : 'none';
+}
+window.render = render;
+render(0);
+</script>
+</body>
+</html>

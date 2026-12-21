@@ -107,3 +107,5 @@
   dans Supabase). Question d'Alva sur l'inscription par e-mail et un nom de domaine court : réponse donnée
   (domaine via l'onglet Domaines de Cloudflare, puis SMTP externe type Brevo/Resend) ; en attente de ses choix.
 - **21/12/2026 (soir, fin)** — Tournois gratuits + notifications codés, testés et publiés ; migration 0005 à appliquer.
+- **21/12/2026 (soir, fin)** — Vidéo de présentation verticale de 46 s (vrais écrans, musique composée) ; sources dans
+  `marketing/video/`. À refaire quand le nom de domaine définitif sera acheté (adresse affichée à la fin).

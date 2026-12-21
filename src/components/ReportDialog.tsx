@@ -4,7 +4,17 @@ import { friendlyError } from '../lib/errors';
 import { REASON_LABELS, type ReportReason } from '../lib/types';
 import { Modal, toast } from './ui';
 
-export function ReportDialog({ target, what, onClose }: { target: ReportTarget; what: string; onClose: () => void }) {
+export function ReportDialog({
+  target,
+  what,
+  onClose,
+  onSent,
+}: {
+  target: ReportTarget;
+  what: string;
+  onClose: () => void;
+  onSent?: () => void;
+}) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,6 +27,7 @@ export function ReportDialog({ target, what, onClose }: { target: ReportTarget; 
     try {
       await sendReport(target, reason, details);
       toast('Signalement envoyé. Merci, la modération va regarder.');
+      onSent?.();
       onClose();
     } catch (e) {
       setError(friendlyError(e));

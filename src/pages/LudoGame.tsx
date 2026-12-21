@@ -7,6 +7,7 @@ import { whatsappShareUrl } from '../lib/invite';
 import { COLORS, describeEvent, homeCount, legalTokens, myColor, other, type LudoColor, type LudoGame as Game } from '../lib/ludo';
 import { back, go } from '../lib/router';
 import { Die, LudoBoard } from '../components/LudoBoard';
+import { LudoChat } from '../components/LudoChat';
 import { Avatar, Empty, ErrorBox, Spinner, toast } from '../components/ui';
 
 const POLL_MS = 2500;
@@ -148,6 +149,10 @@ export function LudoGame({ id }: { id: string }) {
   const opponentIdle =
     game.status === 'en_cours' && mine && game.turn !== mine &&
     Date.now() - new Date(game.last_action_at).getTime() > 24 * 3600 * 1000;
+  // Discussion : les deux joueurs, ou le lanceur et la personne défiée tant que le défi attend.
+  const participant = [game.player_rouge, game.player_jaune, game.invited_id].includes(uid);
+  const canChat =
+    participant && game.status !== 'annule' && !(game.status === 'ouvert' && !game.invited_id);
   const shareText =
     `Je t'attends pour une partie de Ludo sur YIRI 🎲\n${window.location.origin}/#/jeux/partie/${game.id}`;
 
@@ -261,6 +266,8 @@ export function LudoGame({ id }: { id: string }) {
       {game.status === 'en_cours' && myTurn && !game.dice && game.last_event && (
         <p className="muted small center">{describeEvent(game.last_event, names, mine)}</p>
       )}
+
+      {canChat && <LudoChat game={game} uid={uid} names={names} />}
 
       <details className="card ludo-rules">
         <summary>Règles</summary>

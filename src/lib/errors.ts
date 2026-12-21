@@ -16,6 +16,7 @@ const MESSAGES: Array<[RegExp, string]> = [
   [/ACTION_INTERDITE/, 'Action interdite.'],
   [/MOT_DE_PASSE_TROP_COURT/, 'Le mot de passe doit contenir au moins 8 caractères.'],
   [/PAS_TON_TOUR/, "Ce n'est pas ton tour."],
+  [/TROP_DE_MESSAGES/, 'Doucement : trop de messages en une minute.'],
   [/DE_DEJA_LANCE/, 'Tu as déjà lancé le dé : choisis un pion.'],
   [/LANCE_LE_DE/, "Lance d'abord le dé."],
   [/COUP_INTERDIT/, 'Ce pion ne peut pas bouger avec ce dé.'],

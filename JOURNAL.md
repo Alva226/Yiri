@@ -25,6 +25,10 @@
   forfait après 24 h d'inactivité, abandon, classement mensuel (parties abandonnées avant 20 coups exclues),
   onglet Jeux avec pastille « à toi de jouer », bouton « Défier au Ludo » sur les fiches.
   109 tests passent, dont 30 parties complètes simulées. **Aucune mise d'argent** (voir décisions).
+- **Discussion dans les parties** (`0004_ludo_messages.sql`) : messages privés entre les deux joueurs (et la personne
+  défiée tant que le défi attend), phrases rapides, 300 caractères max, 20 messages/minute max ; même l'admin ne lit
+  pas les conversations, sauf les messages signalés (masqués aussitôt, puis tranchés en Modération).
+  130 tests passent au total.
 
 ### Décisions prises (et pourquoi)
 | Décision | Raison |
@@ -54,9 +58,10 @@
 
 ### Migrations appliquées en production
 - `0001_schema_v1.sql` + `seed.sql` — 21/12/2026
-- `0002_parrainage.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Le code en ligne fonctionne avec ou
-  sans, mais les écrans de parrainage et la liste des membres affichent une erreur tant qu'elle manque.
-- `0003_ludo.sql` — **à appliquer par Alva, après 0002** (fichier envoyé le 21/12). Sans elle, l'onglet Jeux affiche une erreur.
+- `0002_parrainage.sql` — appliquée (vérifiée le 21/12)
+- `0003_ludo.sql` — appliquée (vérifiée le 21/12)
+- `0004_ludo_messages.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Sans elle, la discussion reste vide
+  et l'envoi échoue ; le reste du jeu fonctionne.
 
 ### Points ouverts / risques
 - **Domaine de l'identifiant technique** (`VITE_LOGIN_DOMAIN`, par défaut `membres.yiri.app`) : si Supabase
@@ -82,3 +87,5 @@
 - **21/12/2026 (suite)** — Demande d'Alva : défis de Ludo avec mises en argent. Partie argent refusée (raisons
   juridiques ci-dessus). Ludo intégré sans argent codé, testé et publié ; migration 0003 à appliquer.
   Le bouton « Publier » de la barre du bas devient un bouton flottant « + » sur le fil ; l'onglet Jeux prend sa place.
+- **21/12/2026 (soir)** — Migrations 0002 et 0003 confirmées en production. Discussion entre joueurs codée, testée
+  et publiée ; migration 0004 à appliquer.

@@ -106,7 +106,7 @@ export interface ModerationItem {
   reason: ReportReason;
   details: string | null;
   reporter_name: string;
-  target_type: 'publication' | 'commentaire' | 'profil';
+  target_type: 'publication' | 'commentaire' | 'profil' | 'message';
   target_id: string;
   target_text: string | null;
   target_status: string;

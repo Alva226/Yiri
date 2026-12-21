@@ -6,6 +6,7 @@ import {
   fetchMembers,
   fetchModerationQueue,
   moderateComment,
+  moderateLudoMessage,
   moderatePost,
   resolveReport,
   revokeInvitation,
@@ -101,7 +102,7 @@ function Reports() {
         return (
           <div key={first.target_id} className="card report">
             <div className="report-head">
-              <span className="badge">{first.target_type}</span>
+              <span className="badge">{first.target_type === 'message' ? 'message de jeu' : first.target_type}</span>
               <span className={`badge ${first.target_status === 'masque' || first.target_status === 'banni' ? 'badge-danger' : ''}`}>
                 {first.target_status}
               </span>
@@ -144,6 +145,19 @@ function Reports() {
                   <button className="btn btn-light btn-sm" onClick={() => act(() => moderateComment(first.target_id, 'retablir'), 'Commentaire laissé en ligne.')}>
                     Laisser en ligne
                   </button>
+                </>
+              )}
+              {first.target_type === 'message' && (
+                <>
+                  <button className="btn btn-danger btn-sm" onClick={() => act(() => moderateLudoMessage(first.target_id, 'masquer'), 'Message masqué.')}>
+                    Garder masqué
+                  </button>
+                  <button className="btn btn-light btn-sm" onClick={() => act(() => moderateLudoMessage(first.target_id, 'retablir'), 'Message rétabli.')}>
+                    Rétablir
+                  </button>
+                  <a className="btn btn-light btn-sm" href={`#/membre/${first.target_author_id}`}>
+                    Voir l'auteur
+                  </a>
                 </>
               )}
               {first.target_type === 'profil' && (

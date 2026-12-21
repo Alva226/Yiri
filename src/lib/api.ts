@@ -196,7 +196,11 @@ export async function deleteComment(id: string): Promise<void> {
 }
 
 // ------------------------------------------------------------------ signalements
-export type ReportTarget = { post_id: string } | { comment_id: string } | { profile_id: string };
+export type ReportTarget =
+  | { post_id: string }
+  | { comment_id: string }
+  | { profile_id: string }
+  | { ludo_message_id: string };
 
 export async function sendReport(target: ReportTarget, reason: ReportReason, details: string): Promise<void> {
   check(await supabase.from('reports').insert({ ...target, reason, details: details.trim() || null }));
@@ -394,4 +398,37 @@ export async function ludoClaimForfeit(id: string): Promise<LudoGame> {
 
 export async function ludoLeaderboard(since: string | null): Promise<LeaderRow[]> {
   return check(await supabase.rpc('ludo_leaderboard', { p_since: since })) as LeaderRow[];
+}
+
+// ------------------------------------------------------------------ messagerie de jeu
+export interface LudoMessage {
+  id: string;
+  game_id: string;
+  author_id: string;
+  body: string;
+  status: 'visible' | 'masque';
+  created_at: string;
+}
+
+export async function fetchLudoMessages(gameId: string, after?: string): Promise<LudoMessage[]> {
+  let q = supabase
+    .from('ludo_messages')
+    .select('id, game_id, author_id, body, status, created_at')
+    .eq('game_id', gameId)
+    .order('created_at', { ascending: true })
+    .limit(200);
+  if (after) q = q.gt('created_at', after);
+  return check(await q) as LudoMessage[];
+}
+
+export async function sendLudoMessage(gameId: string, body: string): Promise<void> {
+  check(await supabase.from('ludo_messages').insert({ game_id: gameId, body: body.trim() }));
+}
+
+export async function deleteLudoMessage(id: string): Promise<void> {
+  check(await supabase.from('ludo_messages').delete().eq('id', id));
+}
+
+export async function moderateLudoMessage(id: string, action: 'masquer' | 'retablir'): Promise<void> {
+  check(await supabase.rpc('moderate_ludo_message', { p_message: id, p_action: action }));
 }

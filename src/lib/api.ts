@@ -1,0 +1,269 @@
+import { supabase } from './supabase';
+import { compressImage } from './images';
+import type {
+  Comment,
+  Invitation,
+  MemberRole,
+  ModerationItem,
+  PostCard,
+  PostCategory,
+  Profile,
+  ReportReason,
+  Zone,
+} from './types';
+
+const PAGE_SIZE = 15;
+const AUTHOR_FIELDS = 'id, display_name, kind, avatar_path, service_category, role';
+
+function check<T>(res: { data: T; error: unknown }): T {
+  if (res.error) throw res.error;
+  return res.data;
+}
+
+async function currentUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('NON_AUTORISE');
+  return id;
+}
+
+// ------------------------------------------------------------------ profils
+export async function fetchProfile(id: string): Promise<Profile | null> {
+  return check(await supabase.from('profiles').select('*').eq('id', id).maybeSingle()) as Profile | null;
+}
+
+export async function fetchZone(id: string): Promise<Zone | null> {
+  return check(await supabase.from('zones').select('id, name, slug, level').eq('id', id).maybeSingle()) as Zone | null;
+}
+
+export type ProfileUpdate = Partial<
+  Pick<
+    Profile,
+    | 'display_name'
+    | 'kind'
+    | 'bio'
+    | 'avatar_path'
+    | 'service_category'
+    | 'service_description'
+    | 'service_prices'
+    | 'service_area'
+    | 'contact_phone'
+  >
+>;
+
+export async function updateMyProfile(fields: ProfileUpdate): Promise<void> {
+  const uid = await currentUserId();
+  check(await supabase.from('profiles').update(fields).eq('id', uid));
+}
+
+export async function uploadAvatar(file: File): Promise<string> {
+  const uid = await currentUserId();
+  const img = await compressImage(file, 400);
+  const path = `${uid}/${crypto.randomUUID()}.${img.ext}`;
+  check(
+    await supabase.storage.from('photos').upload(path, img.blob, {
+      contentType: img.blob.type,
+      cacheControl: '31536000',
+    }),
+  );
+  return path;
+}
+
+export async function removePhotos(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  await supabase.storage.from('photos').remove(paths);
+}
+
+export async function fetchServices(zoneId: string): Promise<Profile[]> {
+  return check(
+    await supabase
+      .from('profiles')
+      .select('*')
+      .eq('home_zone_id', zoneId)
+      .eq('kind', 'service')
+      .eq('is_banned', false)
+      .order('display_name'),
+  ) as Profile[];
+}
+
+export async function fetchMembers(zoneId: string): Promise<Profile[]> {
+  return check(
+    await supabase.from('profiles').select('*').eq('home_zone_id', zoneId).order('created_at', { ascending: false }),
+  ) as Profile[];
+}
+
+// ------------------------------------------------------------------ fil
+export async function fetchFeed(zoneId: string, before?: string): Promise<PostCard[]> {
+  let q = supabase
+    .from('post_cards')
+    .select('*')
+    .eq('zone_id', zoneId)
+    .order('created_at', { ascending: false })
+    .limit(PAGE_SIZE);
+  if (before) q = q.lt('created_at', before);
+  return check(await q) as PostCard[];
+}
+
+export const FEED_PAGE_SIZE = PAGE_SIZE;
+
+export async function fetchPostsByAuthor(authorId: string): Promise<PostCard[]> {
+  return check(
+    await supabase
+      .from('post_cards')
+      .select('*')
+      .eq('author_id', authorId)
+      .order('created_at', { ascending: false })
+      .limit(10),
+  ) as PostCard[];
+}
+
+export async function fetchPost(id: string): Promise<PostCard | null> {
+  return check(await supabase.from('post_cards').select('*').eq('id', id).maybeSingle()) as PostCard | null;
+}
+
+export type Progress = (message: string) => void;
+
+export async function createPost(
+  category: PostCategory,
+  body: string,
+  files: File[],
+  onProgress: Progress = () => {},
+): Promise<string> {
+  const uid = await currentUserId();
+  const uploaded: { path: string; width: number; height: number }[] = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      onProgress(files.length > 1 ? `Préparation de la photo ${i + 1}/${files.length}…` : 'Préparation de la photo…');
+      const img = await compressImage(files[i]!);
+      const path = `${uid}/${crypto.randomUUID()}.${img.ext}`;
+      onProgress(files.length > 1 ? `Envoi de la photo ${i + 1}/${files.length}…` : 'Envoi de la photo…');
+      check(
+        await supabase.storage.from('photos').upload(path, img.blob, {
+          contentType: img.blob.type,
+          cacheControl: '31536000',
+        }),
+      );
+      uploaded.push({ path, width: img.width, height: img.height });
+    }
+    onProgress('Publication…');
+    const id = check(
+      await supabase.rpc('create_post', { p_category: category, p_body: body, p_photos: uploaded }),
+    ) as string;
+    return id;
+  } catch (err) {
+    // Rien ne doit rester orphelin dans le stockage si la publication échoue.
+    await removePhotos(uploaded.map((u) => u.path)).catch(() => {});
+    throw err;
+  }
+}
+
+export async function updatePost(id: string, body: string, category: PostCategory): Promise<void> {
+  check(await supabase.from('posts').update({ body: body.trim() || null, category }).eq('id', id));
+}
+
+export async function deletePost(post: PostCard, mine: boolean): Promise<void> {
+  if (mine) await removePhotos(post.photos.map((p) => p.path)).catch(() => {});
+  check(await supabase.from('posts').delete().eq('id', post.id));
+}
+
+export async function toggleLike(postId: string): Promise<{ liked: boolean; like_count: number }> {
+  return check(await supabase.rpc('toggle_like', { p_post: postId })) as { liked: boolean; like_count: number };
+}
+
+// ------------------------------------------------------------------ commentaires
+export async function fetchComments(postId: string): Promise<Comment[]> {
+  return check(
+    await supabase
+      .from('comments')
+      .select(`id, post_id, body, status, created_at, author:profiles!comments_author_id_fkey(${AUTHOR_FIELDS})`)
+      .eq('post_id', postId)
+      .order('created_at', { ascending: true })
+      .limit(200),
+  ) as unknown as Comment[];
+}
+
+export async function addComment(postId: string, body: string): Promise<void> {
+  check(await supabase.from('comments').insert({ post_id: postId, body: body.trim() }));
+}
+
+export async function deleteComment(id: string): Promise<void> {
+  check(await supabase.from('comments').delete().eq('id', id));
+}
+
+// ------------------------------------------------------------------ signalements
+export type ReportTarget = { post_id: string } | { comment_id: string } | { profile_id: string };
+
+export async function sendReport(target: ReportTarget, reason: ReportReason, details: string): Promise<void> {
+  check(await supabase.from('reports').insert({ ...target, reason, details: details.trim() || null }));
+}
+
+// ------------------------------------------------------------------ modération
+export async function fetchModerationQueue(): Promise<ModerationItem[]> {
+  return check(await supabase.rpc('moderation_queue')) as ModerationItem[];
+}
+
+export async function moderatePost(id: string, action: 'masquer' | 'retablir'): Promise<void> {
+  check(await supabase.rpc('moderate_post', { p_post: id, p_action: action }));
+}
+
+export async function moderateComment(id: string, action: 'masquer' | 'retablir'): Promise<void> {
+  check(await supabase.rpc('moderate_comment', { p_comment: id, p_action: action }));
+}
+
+export async function resolveReport(id: string, status: 'traite' | 'rejete'): Promise<void> {
+  check(await supabase.rpc('resolve_report', { p_report: id, p_status: status }));
+}
+
+export async function setBanned(profileId: string, banned: boolean): Promise<void> {
+  check(await supabase.rpc('set_member_banned', { p_profile: profileId, p_banned: banned }));
+}
+
+export async function setRole(profileId: string, role: MemberRole): Promise<void> {
+  check(await supabase.rpc('set_member_role', { p_profile: profileId, p_role: role }));
+}
+
+export async function resetPassword(profileId: string, password: string): Promise<void> {
+  check(await supabase.rpc('admin_reset_password', { p_profile: profileId, p_password: password }));
+}
+
+export async function createInvitations(
+  count: number,
+  maxUses: number,
+  note: string,
+  validDays: number,
+): Promise<Invitation[]> {
+  return check(
+    await supabase.rpc('admin_create_invitations', {
+      p_count: count,
+      p_max_uses: maxUses,
+      p_note: note,
+      p_valid_days: validDays,
+    }),
+  ) as Invitation[];
+}
+
+export async function fetchInvitations(): Promise<Invitation[]> {
+  return check(
+    await supabase
+      .from('invitations')
+      .select('code, max_uses, used_count, note, expires_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(200),
+  ) as Invitation[];
+}
+
+export async function revokeInvitation(code: string): Promise<void> {
+  check(await supabase.from('invitations').delete().eq('code', code));
+}
+
+export async function checkInvitation(code: string): Promise<string | null> {
+  return check(await supabase.rpc('check_invitation', { p_code: code })) as string | null;
+}
+
+export async function deleteMyAccount(): Promise<void> {
+  const uid = await currentUserId();
+  const { data } = await supabase.storage.from('photos').list(uid, { limit: 1000 });
+  if (data?.length) await removePhotos(data.map((f) => `${uid}/${f.name}`)).catch(() => {});
+  check(await supabase.rpc('delete_my_account'));
+  await supabase.auth.signOut();
+}

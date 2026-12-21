@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   fetchActiveGames,
+  fetchCompetitions,
   fetchMyFinishedGames,
   fetchMyInvitations,
   fetchNeighbors,
@@ -10,10 +11,11 @@ import {
   ludoCancel,
   ludoCreate,
   ludoLeaderboard,
+  type Competition,
   type LeaderRow,
   type Neighbor,
 } from '../lib/api';
-import { useAuth } from '../lib/auth';
+import { isAdmin, useAuth } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { timeAgo } from '../lib/format';
 import { inviteLink, whatsappShareUrl } from '../lib/invite';
@@ -40,6 +42,7 @@ export function Games() {
   const [launching, setLaunching] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [freeCode, setFreeCode] = useState<string | null | undefined>(undefined);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
 
   useEffect(() => {
     fetchMyInvitations()
@@ -55,6 +58,9 @@ export function Games() {
         fetchMyFinishedGames(uid),
         fetchTodayCount(zoneId),
       ]);
+      fetchCompetitions(zoneId)
+        .then(setCompetitions)
+        .catch(() => setCompetitions([]));
       setActive(a);
       setResults(r);
       setMineFinished(m);
@@ -133,6 +139,8 @@ export function Games() {
   return (
     <div className="page">
       <h1 className="page-title">🎲 Ludo de {zoneName}</h1>
+
+      <Tournaments list={competitions} admin={isAdmin(profile)} />
 
       <section className="card launch-card">
         <button className="btn btn-primary btn-block launch-btn" onClick={launch} disabled={launching || myOpen.length > 0}>
@@ -242,6 +250,46 @@ export function Games() {
 
       {creating && <NewChallenge zoneId={zoneId} uid={uid} onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+function Tournaments({ list, admin }: { list: Competition[]; admin: boolean }) {
+  const live = list.filter((c) => c.status === 'inscriptions' || c.status === 'en_cours');
+  const past = list.filter((c) => c.status === 'terminee').slice(0, 3);
+  if (live.length === 0 && past.length === 0 && !admin) return null;
+  return (
+    <>
+      {live.map((c) => {
+        const n = c.competition_players?.[0]?.count ?? 0;
+        return (
+          <a key={c.id} className="card tournament-banner" href={`#/jeux/tournoi/${c.id}`}>
+            <div className="tb-top">
+              <span className="tb-icon">🏆</span>
+              <div>
+                <strong>{c.title}</strong>
+                <div className="small">🎁 {c.prize}</div>
+              </div>
+            </div>
+            <div className="tb-bottom">
+              <span>
+                {c.status === 'inscriptions' ? `Inscriptions ouvertes · ${n}/${c.max_players}` : `En cours · tour ${c.current_round}`}
+              </span>
+              <span className="tb-cta">{c.status === 'inscriptions' ? "S'inscrire ›" : 'Voir le tableau ›'}</span>
+            </div>
+          </a>
+        );
+      })}
+      {past.map((c) => (
+        <a key={c.id} className="card tournament-past" href={`#/jeux/tournoi/${c.id}`}>
+          🏆 <strong>{c.title}</strong> — gagné par {c.winner?.display_name ?? '—'}
+        </a>
+      ))}
+      {admin && (
+        <a className="btn btn-light btn-block create-tournament" href="#/jeux/tournoi/nouveau">
+          ＋ Créer un tournoi
+        </a>
+      )}
+    </>
   );
 }
 

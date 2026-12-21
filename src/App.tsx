@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth, isModerator } from './lib/auth';
-import { fetchLudoAttention } from './lib/api';
+import { countUnreadNotifications, fetchLudoAttention } from './lib/api';
 import { isConfigured } from './lib/supabase';
 import { useRoute } from './lib/router';
 import { Login, Signup, Welcome } from './pages/Auth';
@@ -15,6 +15,9 @@ import { Legal } from './pages/Legal';
 import { Invite } from './pages/Invite';
 import { Games } from './pages/Games';
 import { LudoGame } from './pages/LudoGame';
+import { Tournament } from './pages/Tournament';
+import { TournamentNew } from './pages/TournamentNew';
+import { Notifications } from './pages/Notifications';
 import { Spinner, ToastHost, useOnline } from './components/ui';
 
 export default function App() {
@@ -32,6 +35,7 @@ function Routes() {
   const online = useOnline();
   const [page, param, param2] = route;
   const attention = useLudoAttention(profile?.id ?? null, route.join('/'));
+  const [unread, refreshUnread] = useUnread(profile?.id ?? null, route.join('/'));
 
   if (!isConfigured) {
     return (
@@ -97,7 +101,13 @@ function Routes() {
       content = <Invite />;
       break;
     case 'jeux':
-      content = param === 'partie' && param2 ? <LudoGame key={param2} id={param2} /> : <Games />;
+      if (param === 'partie' && param2) content = <LudoGame key={param2} id={param2} />;
+      else if (param === 'tournoi' && param2 === 'nouveau') content = <TournamentNew />;
+      else if (param === 'tournoi' && param2) content = <Tournament key={param2} id={param2} />;
+      else content = <Games />;
+      break;
+    case 'notifications':
+      content = <Notifications onRead={refreshUnread} />;
       break;
     case 'moderation':
       content = isModerator(profile) ? <Moderation /> : <Feed />;
@@ -123,7 +133,13 @@ function Routes() {
         <a href="#/" className="topbar-logo">
           YIRI
         </a>
-        <span className="topbar-zone">📍 {zone?.name ?? 'Somgandé'}</span>
+        <span className="topbar-right">
+          <span className="topbar-zone">📍 {zone?.name ?? 'Somgandé'}</span>
+          <a className="bell" href="#/notifications" aria-label={`Notifications${unread ? ` (${unread} non lues)` : ''}`}>
+            🔔
+            {unread > 0 && <span className="nav-badge">{unread > 9 ? '9+' : unread}</span>}
+          </a>
+        </span>
       </header>
       {!online && <div className="offline-bar">Hors connexion</div>}
       <main>{content}</main>
@@ -153,4 +169,19 @@ function useLudoAttention(uid: string | null, routeKey: string): number {
     };
   }, [uid, routeKey]);
   return count;
+}
+
+/** Nombre de notifications non lues, rafraîchi toutes les 30 s et à chaque changement d'écran. */
+function useUnread(uid: string | null, routeKey: string): [number, () => void] {
+  const [count, setCount] = useState(0);
+  const refresh = useCallback(() => {
+    if (uid) countUnreadNotifications().then(setCount);
+  }, [uid]);
+  useEffect(() => {
+    if (!uid) return;
+    refresh();
+    const t = window.setInterval(refresh, 30000);
+    return () => window.clearInterval(t);
+  }, [uid, routeKey, refresh]);
+  return [count, refresh];
 }

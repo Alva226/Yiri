@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { compressImage } from './images';
-import type { LudoGame } from './ludo';
+import type { LudoGame, PlayerRef } from './ludo';
 import type {
   Comment,
   Invitation,
@@ -458,4 +458,169 @@ export async function deleteLudoMessage(id: string): Promise<void> {
 
 export async function moderateLudoMessage(id: string, action: 'masquer' | 'retablir'): Promise<void> {
   check(await supabase.rpc('moderate_ludo_message', { p_message: id, p_action: action }));
+}
+
+// ------------------------------------------------------------------ tournois
+export type CompetitionStatus = 'inscriptions' | 'en_cours' | 'terminee' | 'annulee';
+
+export interface Competition {
+  id: string;
+  zone_id: string;
+  title: string;
+  description: string | null;
+  prize: string;
+  reglement: string;
+  contact_phone: string | null;
+  max_players: number;
+  registration_deadline: string | null;
+  status: CompetitionStatus;
+  current_round: number;
+  winner_id: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  competition_players?: { count: number }[];
+  winner?: PlayerRef | null;
+}
+
+export interface CompetitionPlayer {
+  player_id: string;
+  joined_at: string;
+  eliminated_round: number | null;
+  player: PlayerRef | null;
+}
+
+export interface CompetitionMatch {
+  id: string;
+  round: number;
+  player_a: string | null;
+  player_b: string | null;
+  game_id: string | null;
+  winner_id: string | null;
+  status: 'a_jouer' | 'terminee';
+  a: PlayerRef | null;
+  b: PlayerRef | null;
+}
+
+const PLAYER_REF = 'id, display_name, avatar_path';
+
+export async function fetchCompetitions(zoneId: string): Promise<Competition[]> {
+  return check(
+    await supabase
+      .from('competitions')
+      .select(`*, competition_players(count), winner:profiles!competitions_winner_id_fkey(${PLAYER_REF})`)
+      .eq('zone_id', zoneId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ) as unknown as Competition[];
+}
+
+export async function fetchCompetition(id: string): Promise<{
+  competition: Competition | null;
+  players: CompetitionPlayer[];
+  matches: CompetitionMatch[];
+}> {
+  const [c, p, m] = await Promise.all([
+    supabase
+      .from('competitions')
+      .select(`*, winner:profiles!competitions_winner_id_fkey(${PLAYER_REF})`)
+      .eq('id', id)
+      .maybeSingle(),
+    supabase
+      .from('competition_players')
+      .select(`player_id, joined_at, eliminated_round, player:profiles!competition_players_player_id_fkey(${PLAYER_REF})`)
+      .eq('competition_id', id)
+      .order('joined_at'),
+    supabase
+      .from('competition_matches')
+      .select(
+        `id, round, player_a, player_b, game_id, winner_id, status, ` +
+          `a:profiles!competition_matches_player_a_fkey(${PLAYER_REF}), b:profiles!competition_matches_player_b_fkey(${PLAYER_REF})`,
+      )
+      .eq('competition_id', id)
+      .order('round')
+      .order('created_at'),
+  ]);
+  return {
+    competition: check(c) as unknown as Competition | null,
+    players: check(p) as unknown as CompetitionPlayer[],
+    matches: check(m) as unknown as CompetitionMatch[],
+  };
+}
+
+export interface NewCompetition {
+  title: string;
+  prize: string;
+  description: string;
+  reglement: string;
+  maxPlayers: number;
+  deadline: string | null;
+  contactPhone: string | null;
+}
+
+export async function createCompetition(c: NewCompetition): Promise<string> {
+  return check(
+    await supabase.rpc('admin_create_competition', {
+      p_title: c.title,
+      p_prize: c.prize,
+      p_description: c.description,
+      p_reglement: c.reglement,
+      p_max_players: c.maxPlayers,
+      p_deadline: c.deadline,
+      p_contact_phone: c.contactPhone,
+    }),
+  ) as string;
+}
+
+export async function joinCompetition(id: string): Promise<void> {
+  check(await supabase.rpc('competition_join', { p_comp: id }));
+}
+
+export async function leaveCompetition(id: string): Promise<void> {
+  check(await supabase.rpc('competition_leave', { p_comp: id }));
+}
+
+export async function startCompetition(id: string): Promise<void> {
+  check(await supabase.rpc('admin_start_competition', { p_comp: id }));
+}
+
+export async function cancelCompetition(id: string): Promise<void> {
+  check(await supabase.rpc('admin_cancel_competition', { p_comp: id }));
+}
+
+export async function awardMatch(matchId: string, winnerId: string): Promise<void> {
+  check(await supabase.rpc('admin_award_match', { p_match: matchId, p_winner: winnerId }));
+}
+
+// ------------------------------------------------------------------ notifications
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export async function fetchNotifications(): Promise<AppNotification[]> {
+  return check(
+    await supabase
+      .from('notifications')
+      .select('id, title, body, link, read_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(60),
+  ) as AppNotification[];
+}
+
+export async function countUnreadNotifications(): Promise<number> {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .is('read_at', null);
+  if (error) return 0;
+  return count ?? 0;
+}
+
+export async function markNotificationsRead(): Promise<void> {
+  check(await supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null));
 }

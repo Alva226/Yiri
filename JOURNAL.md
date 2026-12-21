@@ -34,6 +34,13 @@
   (sessions ouvertes, parties en cours, parties du jour), rencontres en cours avec score, derniers résultats du
   quartier, classement ; rafraîchi toutes les 5 s. Une session ouverte depuis plus de 6 h n'est plus proposée.
   Vibration + message quand un voisin rejoint ta session.
+- **Tournois gratuits avec lots** (`0005_tournois.sql`) : l'admin crée un tournoi (titre, lot, places, date limite,
+  WhatsApp de contact, règlement pré-rempli) ; inscription gratuite après acceptation du règlement ; élimination
+  directe avec tirage au sort à chaque tour et exemption si nombre impair ; parties créées et suivies par la base ;
+  arbitrage admin d'un match bloqué ; annulation (parties en cours => amicales). **Notifications dans l'appli**
+  (cloche) : match prêt, qualifié, éliminé, tournoi lancé/annulé ; le vainqueur reçoit « Vous avez gagné le tournoi…
+  Contactez l'équipe YIRI pour recevoir vos cadeaux » avec bouton WhatsApp ; l'admin est prévenu du gagnant.
+  163 tests passent, dont un tournoi complet à 5 joueurs simulé (3 tours).
 
 ### Décisions prises (et pourquoi)
 | Décision | Raison |
@@ -49,6 +56,7 @@
 | Masquage automatique après 3 signalements | Protège le fil quand aucun modérateur n'est disponible. |
 | Pas de GPS, pas d'alertes sécurité en V1 | Moins de données sensibles ; risques de fausses alertes. |
 | Ludo sans argent | Encaisser des mises et payer le gagnant = organiser des paris (secteur réservé, cf. projet de décret LONAB) ; dette de jeu sans action en justice (art. 1965 C. civ.) ; litiges et fraude. Alternative retenue : jeu intégré + classement ; tournois à lots offerts par des commerçants à valider par un juriste. |
+| Tournois gratuits (aucune mise) | Demande d'Alva : « cercle de jeu » pour attirer des inscriptions, prototype en vue de démarches. Version sans argent seulement ; une version payante ne serait codée qu'après autorisation. Le régime des concours gratuits à lots reste à vérifier (le Ludo étant surtout un jeu de hasard). |
 | Croissance par parrainage avant l'inscription libre | Gratuit, sans intervention d'Alva, traçable. Inscription libre + SMS seulement pour l'ouverture large (coût ~0,20–0,26 $/SMS chez les fournisseurs internationaux, beaucoup moins en local : devis à demander). |
 
 ### Prochaines étapes
@@ -67,6 +75,8 @@
 - `0003_ludo.sql` — appliquée (vérifiée le 21/12)
 - `0004_ludo_messages.sql` — **à appliquer par Alva** (fichier envoyé le 21/12). Sans elle, la discussion reste vide
   et l'envoi échoue ; le reste du jeu fonctionne.
+- `0005_tournois.sql` — **à appliquer par Alva, après 0004** (fichier envoyé le 21/12). Sans elle, la cloche reste à 0
+  et la création de tournoi échoue.
 
 ### Points ouverts / risques
 - **Domaine de l'identifiant technique** (`VITE_LOGIN_DOMAIN`, par défaut `membres.yiri.app`) : si Supabase
@@ -95,4 +105,6 @@
 - **21/12/2026 (soir)** — Migrations 0002 et 0003 confirmées en production. Discussion entre joueurs codée, testée
   et publiée ; migration 0004 à appliquer.
 - **21/12/2026 (soir, suite)** — Onglet Jeux refait en tableau de bord des rencontres (code seul, rien à appliquer
-  dans Supabase).
+  dans Supabase). Question d'Alva sur l'inscription par e-mail et un nom de domaine court : réponse donnée
+  (domaine via l'onglet Domaines de Cloudflare, puis SMTP externe type Brevo/Resend) ; en attente de ses choix.
+- **21/12/2026 (soir, fin)** — Tournois gratuits + notifications codés, testés et publiés ; migration 0005 à appliquer.

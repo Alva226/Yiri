@@ -41,6 +41,7 @@ export interface LudoGame {
   started_at: string | null;
   last_action_at: string;
   finished_at: string | null;
+  competition_id?: string | null;
   rouge?: PlayerRef | null;
   jaune?: PlayerRef | null;
   invited?: PlayerRef | null;

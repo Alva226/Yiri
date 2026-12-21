@@ -224,7 +224,7 @@ export function LudoGame({ id }: { id: string }) {
           {game.end_reason === 'abandon' && ' (abandon)'}
           {game.end_reason === 'forfait' && ' (forfait)'}
         </p>
-        {mine && (
+        {mine && !game.competition_id && (
           <button className="btn btn-primary" onClick={rematch}>
             Revanche
           </button>
@@ -259,6 +259,11 @@ export function LudoGame({ id }: { id: string }) {
         })}
       </div>
 
+      {game.competition_id && (
+        <a className="card tournament-match" href={`#/jeux/tournoi/${game.competition_id}`}>
+          🏆 {game.message ?? 'Match de tournoi'} <span className="muted small">— voir le tableau ›</span>
+        </a>
+      )}
       <div className="card ludo-banner">{banner}</div>
 
       <div className="ludo-board-wrap">
